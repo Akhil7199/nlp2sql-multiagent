@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Template Management - NLP2SQL</title>
+    <link rel="stylesheet" href="/static/styles.css">
+    <style>
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .template-card {
+            border: 1px solid var(--gray-300);
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 15px;
+            background: white;
+        }
+        
+        .template-card:hover {
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .template-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: start;
+            margin-bottom: 15px;
+        }
+        
+        .template-id {
+            font-size: 0.9rem;
+            color: var(--gray-600);
+            font-family: monospace;
+        }
+        
+        .template-actions {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            padding: 20px;
+            overflow-y: auto;
+        }
+        
+        .modal.active {
+            display: flex;
+        }
+        
+        .modal-content {
+            background: white;
+            border-radius: 16px;
+            max-width: 900px;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: var(--gray-700);
+        }
+        
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid var(--gray-300);
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 1rem;
+        }
+        
+        .form-group input:focus,
+        .form-group textarea:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+        
+        .form-group textarea {
+            font-family: 'Courier New', monospace;
+            min-height: 200px;
+        }
+        
+        .rebuild-section {
+            background: linear-gradient(135deg, #667eea15 0%, #764ba215 100%);
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        
+        .rebuild-section h3 {
+            margin-bottom: 10px;
+        }
+        
+        .rebuild-status {
+            margin-top: 15px;
+            padding: 12px;
+            border-radius: 6px;
+            display: none;
+        }
+        
+        .rebuild-status.success {
+            background: #d1fae5;
+            color: #065f46;
+            display: block;
+        }
+        
+        .rebuild-status.error {
+            background: #fee2e2;
+            color: #991b1b;
+            display: block;
+        }
+        
+        .rebuild-status.loading {
+            background: #fef3c7;
+            color: #92400e;
+            display: block;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header>
+            <h1>📚 Template Management</h1>
+            <p class="subtitle">Manage SQL query templates for your NLP2SQL system</p>
+            <nav>
+                <a href="/">Query</a>
+                <a href="/review">Review</a>
+                <a href="/templates" class="active">Templates</a>
+            </nav>
+        </header>
+
+        <!-- Stats Bar -->
+        <div class="stats-bar">
+            <div class="stat">
+                <span class="stat-label">Total Templates:</span>
+                <span class="stat-value" id="totalTemplates">-</span>
+            </div>
+            <div class="stat">
+                <span class="stat-label">Active:</span>
+                <span class="stat-value" id="activeTemplates">-</span>
+            </div>
+            <div class="stat">
+                <span class="stat-label">Manual:</span>
+                <span class="stat-value" id="manualTemplates">-</span>
+            </div>
+            <div class="stat">
+                <span class="stat-label">LLM-Generated:</span>
+                <span class="stat-value" id="llmTemplates">-</span>
+            </div>
+        </div>
+
+        <div style="padding: 40px;">
+            <!-- Rebuild Vector Store Section -->
+            <div class="rebuild-section">
+                <h3>🔄 Vector Store Management</h3>
+                <p style="color: var(--gray-700); margin-bottom: 15px;">
+                    Rebuild the vector store index after adding, updating, or deleting templates to ensure accurate template matching.
+                </p>
+                <button id="rebuildBtn" class="btn-primary" onclick="rebuildVectorStore()">
+                    🔄 Rebuild Vector Store
+                </button>
+                <div id="rebuildStatus" class="rebuild-status"></div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="action-buttons">
+                <button class="btn-primary" onclick="openCreateModal()">
+                    ➕ Create New Template
+                </button>
+                <select id="filterIntent" onchange="filterTemplates()" style="padding: 10px; border-radius: 8px;">
+                    <option value="">All Intents</option>
+                    <option value="aggregation">Aggregation</option>
+                    <option value="ranking">Ranking</option>
+                    <option value="comparison">Comparison</option>
+                    <option value="trend_analysis">Trend Analysis</option>
+                    <option value="data_lookup">Data Lookup</option>
+                </select>
+                <select id="filterStatus" onchange="filterTemplates()" style="padding: 10px; border-radius: 8px;">
+                    <option value="active">Active Only</option>
+                    <option value="all">All Templates</option>
+                    <option value="inactive">Inactive Only</option>
+                </select>
+            </div>
+
+            <!-- Templates List -->
+            <div id="templatesList"></div>
+        </div>
+    </div>
+
+    <!-- Create/Edit Modal -->
+    <div id="templateModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modalTitle">Create Template</h2>
+                <button class="modal-close" onclick="closeModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="templateForm">
+                    <input type="hidden" id="templateId">
+                    
+                    <div class="form-group">
+                        <label>Canonical Prompt *</label>
+                        <input type="text" id="canonicalPrompt" required 
+                               placeholder="e.g., Get quarterly gross-to-net waterfall for brand and PBM">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Description *</label>
+                        <textarea id="description" rows="3" required
+                                  placeholder="Detailed description of what this template does"></textarea>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Intents * (comma-separated)</label>
+                        <input type="text" id="intents" required 
+                               placeholder="e.g., aggregation, ranking">
+                        <small style="color: var(--gray-600); display: block; margin-top: 4px;">
+                            Valid: aggregation, ranking, comparison, trend_analysis, data_lookup
+                        </small>
+                    </div>
+
+                    <div class="form-group">
+                        <label>NER Intent (Business-Friendly) *</label>
+                        <textarea id="nerIntent" rows="2" required
+                                  placeholder="e.g., Summarize revenue, discounts, and rebates by PBM and quarter"></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>NER Context (Business Context) *</label>
+                        <textarea id="nerContext" rows="3" required
+                                  placeholder="e.g., Finance teams need this to make pricing decisions"></textarea>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Required Entities (comma-separated)</label>
+                        <input type="text" id="requiredEntities" 
+                               placeholder="e.g., brand_name, organization">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>SQL Template *</label>
+                        <textarea id="sqlTemplate" required
+                                  placeholder="SQL query with {{entity}} placeholders"></textarea>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Example Prompts * (one per line)</label>
+                        <textarea id="examplePrompts" rows="4" required
+                                  placeholder="Show me GTN for Rofloxisolo&#10;What's the gross to net for product X"></textarea>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Tags (comma-separated)</label>
+                        <input type="text" id="tags" 
+                               placeholder="e.g., financial, quarterly, important">
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary" onclick="closeModal()">Cancel</button>
+                <button type="button" class="btn-primary" id="saveTemplateBtn" onclick="saveTemplate()">Save Template</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- View Template Modal -->
+    <div id="viewModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Template Details</h2>
+                <button class="modal-close" onclick="closeViewModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="viewContent"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-secondary" onclick="closeViewModal()">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let allTemplates = [];
+        let isRebuilding = false;
+        
+        // Load templates on page load
+        loadTemplates();
+        
+        async function loadTemplates() {
+            try {
+                const response = await fetch('/api/templates?limit=1000');
+                const data = await response.json();
+                allTemplates = data.templates;
+                
+                updateStats();
+                filterTemplates();
+            } catch (error) {
+                console.error('Failed to load templates:', error);
+                alert('Failed to load templates: ' + error.message);
+            }
+        }
+        
+        function updateStats() {
+            const active = allTemplates.filter(t => t.is_active !== false).length;
+            const manual = allTemplates.filter(t => (t.tags || []).includes('manual')).length;
+            const llm = allTemplates.filter(t => (t.tags || []).includes('llm-generated')).length;
+            
+            document.getElementById('totalTemplates').textContent = allTemplates.length;
+            document.getElementById('activeTemplates').textContent = active;
+            document.getElementById('manualTemplates').textContent = manual;
+            document.getElementById('llmTemplates').textContent = llm;
+        }
+        
+        function filterTemplates() {
+            const intentFilter = document.getElementById('filterIntent').value;
+            const statusFilter = document.getElementById('filterStatus').value;
+            
+            let filtered = allTemplates;
+            
+            if (intentFilter) {
+                filtered = filtered.filter(t => {
+                    const intents = t.sqlagent_intents || t.intents || [];
+                    return intents.includes(intentFilter);
+                });
+            }
+            
+            if (statusFilter === 'active') {
+                filtered = filtered.filter(t => t.is_active !== false);
+            } else if (statusFilter === 'inactive') {
+                filtered = filtered.filter(t => t.is_active === false);
+            }
+            
+            displayTemplates(filtered);
+        }
+        
+        function displayTemplates(templates) {
+            const container = document.getElementById('templatesList');
+            
+            if (templates.length === 0) {
+                container.innerHTML = '<div class="empty-state"><p>No templates found</p></div>';
+                return;
+            }
+            
+            container.innerHTML = templates.map(t => `
+                <div class="template-card">
+                    <div class="template-header">
+                        <div>
+                            <h3>${t.canonical_prompt}</h3>
+                            <div class="template-id">${t.query_id}</div>
+                            <div style="margin-top: 8px;">
+                                ${(t.sqlagent_intents || t.intents || []).map(i => `<span class="badge badge-success">${i}</span>`).join(' ')}
+                                ${t.ner_intent ? '<span class="badge" style="background: #e0e7ff; color: #3730a3;">✨ Enhanced</span>' : ''}
+                                ${t.is_active === false ? '<span class="badge badge-danger">Inactive</span>' : ''}
+                            </div>
+                        </div>
+                        <div class="template-actions">
+                            <button class="btn-secondary" onclick='viewTemplate(${JSON.stringify(t.query_id)})'>View</button>
+                            <button class="btn-primary" onclick='editTemplate(${JSON.stringify(t.query_id)})'>Edit</button>
+                            <button class="btn-danger" onclick='deleteTemplate(${JSON.stringify(t.query_id)})'>Delete</button>
+                        </div>
+                    </div>
+                    <p style="color: var(--gray-700); margin-bottom: 10px;">${t.description}</p>
+                    <div style="font-size: 0.9rem; color: var(--gray-600);">
+                        <strong>Entities:</strong> ${t.required_entities.join(', ') || 'None'}<br>
+                        <strong>Usage:</strong> ${t.usage_count || 0} times | 
+                        <strong>Success Rate:</strong> ${((t.success_rate || 1) * 100).toFixed(0)}%
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        function openCreateModal() {
+            document.getElementById('modalTitle').textContent = 'Create New Template';
+            document.getElementById('templateForm').reset();
+            document.getElementById('templateId').value = '';
+            document.getElementById('templateModal').classList.add('active');
+        }
+        
+        function editTemplate(templateId) {
+            const template = allTemplates.find(t => t.query_id === templateId);
+            if (!template) return;
+            
+            document.getElementById('modalTitle').textContent = 'Edit Template';
+            document.getElementById('templateId').value = template.query_id;
+            document.getElementById('canonicalPrompt').value = template.canonical_prompt;
+            document.getElementById('description').value = template.description;
+            document.getElementById('intents').value = (template.sqlagent_intents || template.intents || []).join(', ');
+            document.getElementById('requiredEntities').value = template.required_entities.join(', ');
+            document.getElementById('sqlTemplate').value = template.sql_template;
+            document.getElementById('examplePrompts').value = template.example_prompts.join('\n');
+            document.getElementById('tags').value = (template.tags || []).join(', ');
+            document.getElementById('nerIntent').value = template.ner_intent || '';
+            document.getElementById('nerContext').value = template.ner_context || '';
+            
+            document.getElementById('templateModal').classList.add('active');
+        }
+        
+        function viewTemplate(templateId) {
+            const template = allTemplates.find(t => t.query_id === templateId);
+            if (!template) return;
+            
+            document.getElementById('viewContent').innerHTML = `
+                <div class="review-section">
+                    <h3>Template ID</h3>
+                    <div class="code-block">${template.query_id}</div>
+                </div>
+                <div class="review-section">
+                    <h3>Canonical Prompt</h3>
+                    <p>${template.canonical_prompt}</p>
+                </div>
+                <div class="review-section">
+                    <h3>Description</h3>
+                    <p>${template.description}</p>
+                </div>
+                ${template.ner_intent ? `
+                <div class="review-section">
+                    <h3>Enhanced Fields (NER)</h3>
+                    <div class="detail-grid">
+                        <div class="detail-item">
+                            <span class="detail-label">NER Intent:</span>
+                            <span class="detail-value">${template.ner_intent}</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">NER Context:</span>
+                            <span class="detail-value">${template.ner_context || 'N/A'}</span>
+                        </div>
+                    </div>
+                </div>
+                ` : ''}
+                <div class="review-section">
+                    <h3>SQL Template</h3>
+                    <div class="code-block">${template.sql_template}</div>
+                </div>
+                <div class="review-section">
+                    <h3>Details</h3>
+                    <div class="detail-grid">
+                        <div class="detail-item">
+                            <span class="detail-label">Intents:</span>
+                            <span class="detail-value">${(template.sqlagent_intents || template.intents || []).join(', ')}</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Required Entities:</span>
+                            <span class="detail-value">${template.required_entities.join(', ') || 'None'}</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Usage Count:</span>
+                            <span class="detail-value">${template.usage_count || 0}</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Success Rate:</span>
+                            <span class="detail-value">${((template.success_rate || 1) * 100).toFixed(0)}%</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            document.getElementById('viewModal').classList.add('active');
+        }
+        
+        async function saveTemplate() {
+            const templateId = document.getElementById('templateId').value;
+            const isEdit = !!templateId;
+            const saveBtn = document.getElementById('saveTemplateBtn');
+            
+            saveBtn.disabled = true;
+            saveBtn.textContent = '⏳ Saving...';
+            
+            const templateData = {
+                canonical_prompt: document.getElementById('canonicalPrompt').value,
+                description: document.getElementById('description').value,
+                sqlagent_intents: document.getElementById('intents').value.split(',').map(s => s.trim()),
+                ner_intent: document.getElementById('nerIntent').value,
+                ner_context: document.getElementById('nerContext').value,
+                required_entities: document.getElementById('requiredEntities').value.split(',').map(s => s.trim()).filter(Boolean),
+                sql_template: document.getElementById('sqlTemplate').value,
+                example_prompts: document.getElementById('examplePrompts').value.split('\n').filter(Boolean),
+                tags: document.getElementById('tags').value.split(',').map(s => s.trim()).filter(Boolean)
+            };
+            
+            try {
+                const url = isEdit ? `/api/templates/${templateId}` : '/api/templates';
+                const method = isEdit ? 'PUT' : 'POST';
+                
+                const response = await fetch(url, {
+                    method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(templateData)
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    alert(isEdit ? 'Template updated!' : 'Template created! Remember to rebuild vector store.');
+                    closeModal();
+                    loadTemplates();
+                } else {
+                    alert('Error: ' + (result.message || 'Failed to save template'));
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            } finally {
+                saveBtn.disabled = false;
+                saveBtn.textContent = 'Save Template';
+            }
+        }
+        
+        async function deleteTemplate(templateId) {
+            if (!confirm('Deactivate this template?')) return;
+            
+            try {
+                const response = await fetch(`/api/templates/${templateId}`, {
+                    method: 'DELETE'
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    alert('Template deactivated!');
+                    loadTemplates();
+                } else {
+                    alert('Error: ' + (result.message || 'Failed to delete template'));
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+        
+        async function rebuildVectorStore() {
+            if (isRebuilding) {
+                alert('Rebuild already in progress...');
+                return;
+            }
+            
+            isRebuilding = true;
+            const btn = document.getElementById('rebuildBtn');
+            const status = document.getElementById('rebuildStatus');
+            
+            btn.disabled = true;
+            btn.style.opacity = '0.6';
+            btn.textContent = '⏳ Rebuilding...';
+            
+            status.className = 'rebuild-status loading';
+            status.innerHTML = `
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <div style="width: 20px; height: 20px; border: 2px solid #f3f3f3; border-top: 2px solid #667eea; border-radius: 50%; animation: spin 1s linear infinite;"></div>
+                    <div><strong>Rebuilding...</strong><br><small>This may take 30-60 seconds...</small></div>
+                </div>
+            `;
+            
+            try {
+                const startTime = Date.now();
+                const response = await fetch('/api/rebuild-vector-store', {
+                    method: 'POST'
+                });
+                
+                const result = await response.json();
+                const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+                
+                if (result.success) {
+                    status.className = 'rebuild-status success';
+                    status.innerHTML = `
+                        <strong>✅ Success!</strong><br>
+                        Rebuilt in ${elapsed}s. All templates are now indexed.
+                    `;
+                    loadTemplates();
+                } else {
+                    status.className = 'rebuild-status error';
+                    status.innerHTML = `<strong>❌ Failed</strong><br>${result.message || result.error || 'Unknown error'}`;
+                }
+            } catch (error) {
+                status.className = 'rebuild-status error';
+                status.innerHTML = `<strong>❌ Error</strong><br>${error.message}`;
+            } finally {
+                isRebuilding = false;
+                btn.disabled = false;
+                btn.style.opacity = '1';
+                btn.textContent = '🔄 Rebuild Vector Store';
+                
+                setTimeout(() => {
+                    if (status.className.includes('success') || status.className.includes('error')) {
+                        status.className = 'rebuild-status';
+                    }
+                }, 10000);
+            }
+        }
+        
+        function closeModal() {
+            document.getElementById('templateModal').classList.remove('active');
+        }
+        
+        function closeViewModal() {
+            document.getElementById('viewModal').classList.remove('active');
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,122 @@
+﻿├── .github
+│   └── workflows
+│       └── ci-cd.yml
+├── data
+│   ├── candidates.db
+│   ├── templates.json
+│   └── templates_backup_20251219_131140.json
+├── src
+│   ├── agents
+│   │   ├── ner
+│   │   │   ├── dictionaries.py
+│   │   │   ├── extractor.py
+│   │   │   ├── lookup.py
+│   │   │   └── prompts.py
+│   │   ├── rag
+│   │   │   ├── strategies
+│   │   │   │   ├── augmentation_strategies.py
+│   │   │   │   ├── reranking_strategies.py
+│   │   │   │   ├── retrieval_strategies.py
+│   │   │   │   └── __init__.py
+│   │   │   ├── agent.py
+│   │   │   ├── augmented_agent.py
+│   │   │   ├── base.py
+│   │   │   ├── config.py
+│   │   │   ├── factory.py
+│   │   │   ├── generation_agent.py
+│   │   │   ├── graph.py
+│   │   │   ├── input_parser.py
+│   │   │   ├── loader.py
+│   │   │   ├── models.py
+│   │   │   ├── prompts.py
+│   │   │   ├── providers.py
+│   │   │   ├── providers_impl.py
+│   │   │   ├── README.md
+│   │   │   ├── response_formatter.py
+│   │   │   ├── retriever_agent.py
+│   │   │   ├── schema.py
+│   │   │   ├── schemas.py
+│   │   │   └── __init__.py
+│   │   ├── response_builder
+│   │   │   ├── prompts.py
+│   │   │   └── synthesis.py
+│   │   ├── sql
+│   │   │   ├── enhancement
+│   │   │   │   ├── analyzer.py
+│   │   │   │   └── __init__.py
+│   │   │   ├── execution
+│   │   │   │   ├── executor.py
+│   │   │   │   └── __init__.py
+│   │   │   ├── sql_generation
+│   │   │   │   ├── generator.py
+│   │   │   │   └── __init__.py
+│   │   │   ├── template_matching
+│   │   │   │   ├── matcher.py
+│   │   │   │   └── __init__.py
+│   │   │   ├── agent.py
+│   │   │   ├── config.py
+│   │   │   ├── schemas.py
+│   │   │   └── __init__.py
+│   │   ├── supervisor
+│   │   │   ├── prompts
+│   │   │   │   ├── prompts.py
+│   │   │   │   ├── routing_logic.py
+│   │   │   │   ├── tool_definitions.py
+│   │   │   │   └── __init__.py
+│   │   │   ├── agent.py
+│   │   │   └── __init__.py
+│   │   ├── enums.py
+│   │   ├── graph.py
+│   │   ├── state.py
+│   │   └── __init__.py
+│   ├── core
+│   │   ├── config.py
+│   │   ├── llm.py
+│   │   ├── logger.py
+│   │   ├── vector_store.py
+│   │   └── __init__.py
+│   ├── modules
+│   │   ├── candidate_store.py
+│   │   └── __init__.py
+│   ├── routes
+│   │   ├── candidates.py
+│   │   ├── templates.py
+│   │   └── __init__.py
+│   ├── services
+│   │   ├── llm_fallback_service.py
+│   │   └── __init__.py
+│   └── utils
+│       └── json_parser.py
+├── static
+│   ├── index.html
+│   ├── review.html
+│   ├── styles.css
+│   └── templates.html
+├── tests
+│   ├── terminal_client.py
+│   └── test_stream.py
+├── tools
+│   ├── build_vector_store.py
+│   ├── check_config.py
+│   ├── check_schema.py
+│   ├── fix_template_measures.py
+│   ├── promote_candidates.py
+│   ├── recreate_index.py
+│   ├── review_candidates.py
+│   ├── test_sql_agent.py
+│   └── test_vector_search.py
+├── .env
+├── .env.example
+├── .gitignore
+├── check_llm_fallback.py
+├── CLAUDE.md
+├── create_index_nullable.py
+├── create_perfect_index.py
+├── Dockerfile
+├── main.py
+├── project_structure.txt
+├── README.md
+├── README_sql.md
+├── requirements.txt
+├── test_template_search.py
+└── verify_azure_index.py

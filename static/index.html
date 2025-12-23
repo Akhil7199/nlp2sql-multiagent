@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NLP2SQL Query System</title>
+    <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header>
+            <h1>🤖 NLP2SQL Query System</h1>
+            <p class="subtitle">Ask questions in natural language, get SQL-powered answers</p>
+            <nav>
+                <a href="/" class="active">Query</a>
+                <a href="/review">Review Templates</a>
+                <a href="/templates">Templates</a>
+            </nav>
+        </header>
+
+        <!-- Stats Bar -->
+        <div class="stats-bar" id="statsBar">
+            <div class="stat">
+                <span class="stat-label">Templates:</span>
+                <span class="stat-value" id="statsTemplates">-</span>
+            </div>
+            <div class="stat">
+                <span class="stat-label">Pending Review:</span>
+                <span class="stat-value" id="statsPending">-</span>
+            </div>
+            <div class="stat">
+                <span class="stat-label">Learned:</span>
+                <span class="stat-value" id="statsLearned">-</span>
+            </div>
+        </div>
+
+        <!-- Query Input -->
+        <div class="query-section">
+            <h2>Ask Your Question</h2>
+            <form id="queryForm">
+                <textarea 
+                    id="queryInput" 
+                    placeholder="Example: Show me the top 5 brands by total gross revenue"
+                    rows="3"
+                    required
+                ></textarea>
+                
+                <div class="form-options">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="autoSaveTemplate" checked>
+                        Auto-save new queries as template candidates
+                    </label>
+                </div>
+                
+                <button type="submit" id="submitBtn">
+                    🚀 Execute Query
+                </button>
+            </form>
+
+            <div class="example-queries">
+                <p><strong>Example queries:</strong></p>
+                <div class="examples">
+                    <span class="example-chip" onclick="setQuery('Show me the top 5 brands by total gross revenue')">Top brands by revenue</span>
+                    <span class="example-chip" onclick="setQuery('Show me the quarterly gross to net waterfall for Rofloxisolo with Zinc PBM')">Gross to net waterfall</span>
+                    <span class="example-chip" onclick="setQuery('Compare quarterly performance of Telmisartan and Rofloxisolo')">Compare brands</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Progress Section -->
+        <div id="progressSection" class="progress-section" style="display: none;">
+            <h3>⚙️ Processing Query...</h3>
+            <div class="progress-steps">
+                <div class="step" id="step1">
+                    <div class="step-icon">1</div>
+                    <div class="step-content">
+                        <div class="step-title">Query Understanding</div>
+                        <div class="step-status">Analyzing intent and entities...</div>
+                    </div>
+                </div>
+                <div class="step" id="step2">
+                    <div class="step-icon">2</div>
+                    <div class="step-content">
+                        <div class="step-title">Template Matching</div>
+                        <div class="step-status">Searching for similar queries...</div>
+                    </div>
+                </div>
+                <div class="step" id="step3">
+                    <div class="step-icon">3</div>
+                    <div class="step-content">
+                        <div class="step-title">SQL Generation</div>
+                        <div class="step-status">Creating SQL query...</div>
+                    </div>
+                </div>
+                <div class="step" id="step4">
+                    <div class="step-icon">4</div>
+                    <div class="step-content">
+                        <div class="step-title">Query Execution</div>
+                        <div class="step-status">Running against database...</div>
+                    </div>
+                </div>
+                <div class="step" id="step5">
+                    <div class="step-icon">5</div>
+                    <div class="step-content">
+                        <div class="step-title">Response Generation</div>
+                        <div class="step-status">Creating natural language response...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Results Section -->
+        <div id="resultsSection" class="results-section" style="display: none;">
+            <!-- Natural Language Response -->
+            <div class="nl-response">
+                <h3>📝 Response</h3>
+                <div id="nlSummary" class="nl-summary"></div>
+                <div id="nlInsights" class="nl-insights"></div>
+            </div>
+
+            <!-- Execution Details -->
+            <div class="execution-details">
+                <h4>Execution Details</h4>
+                <div class="detail-grid">
+                    <div class="detail-item">
+                        <span class="detail-label">Total Time:</span>
+                        <span class="detail-value" id="execTime">-</span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">Rows Returned:</span>
+                        <span class="detail-value" id="execRows">-</span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">Method:</span>
+                        <span class="detail-value" id="execMethod">-</span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">Template Used:</span>
+                        <span class="detail-value" id="execTemplate">-</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Template Learning Alert -->
+            <div id="learningAlert" class="learning-alert" style="display: none;">
+                <div class="alert-icon">✨</div>
+                <div class="alert-content">
+                    <h4>Template Candidate Saved!</h4>
+                    <p>This query was generated using AI. It has been saved as a template candidate for review.</p>
+                    <a href="/review" class="btn-secondary">Review Now →</a>
+                </div>
+            </div>
+
+            <!-- Data Table -->
+            <div class="data-table-container">
+                <h4>Data Results</h4>
+                <div class="table-controls">
+                    <button id="exportCsvBtn" class="btn-secondary">Export CSV</button>
+                    <button id="exportJsonBtn" class="btn-secondary">Export JSON</button>
+                </div>
+                <div class="table-wrapper">
+                    <table id="resultsTable">
+                        <thead id="tableHead"></thead>
+                        <tbody id="tableBody"></tbody>
+                    </table>
+                </div>
+                <div id="tableFooter" class="table-footer"></div>
+            </div>
+        </div>
+
+        <!-- Error Section -->
+        <div id="errorSection" class="error-section" style="display: none;">
+            <h3>❌ Error</h3>
+            <div id="errorMessage" class="error-message"></div>
+        </div>
+    </div>
+
+    <script>
+        let currentResults = null;
+
+        // Load stats on page load
+        loadStats();
+
+        // Set up form submission
+        document.getElementById('queryForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            await executeQuery();
+        });
+
+        function setQuery(query) {
+            document.getElementById('queryInput').value = query;
+        }
+
+        async function loadStats() {
+            try {
+                const response = await fetch('/api/stats');
+                const stats = await response.json();
+                
+                document.getElementById('statsTemplates').textContent = stats.templates.total;
+                document.getElementById('statsPending').textContent = stats.candidates.pending;
+                document.getElementById('statsLearned').textContent = stats.templates.learned;
+            } catch (error) {
+                console.error('Failed to load stats:', error);
+            }
+        }
+
+        async function executeQuery() {
+            const query = document.getElementById('queryInput').value;
+            const autoSave = document.getElementById('autoSaveTemplate').checked;
+            
+            // Hide previous results/errors
+            document.getElementById('resultsSection').style.display = 'none';
+            document.getElementById('errorSection').style.display = 'none';
+            
+            // Show progress
+            document.getElementById('progressSection').style.display = 'block';
+            resetProgressSteps();
+            
+            // Disable submit button
+            const submitBtn = document.getElementById('submitBtn');
+            submitBtn.disabled = true;
+            submitBtn.textContent = '⏳ Processing...';
+            
+            try {
+                // Update step 1
+                updateStep(1, 'loading');
+                
+                const response = await fetch('/api/query', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ query, auto_save_template: autoSave })
+                });
+                
+                const result = await response.json();
+                console.log('API Response:', result); // Debug log
+                
+                // Check if request was successful
+                const isSuccess = result.status === 'Success' || result.success === true;
+                
+                if (isSuccess && result.response) {
+                    // Extract reasoning data (new API structure)
+                    const reasoning = result.reasoning || {};
+                    const execReasoning = reasoning.execution_reasoning || {};
+                    const metadata = reasoning.metadata || {};
+                    
+                    const understanding = execReasoning.query_understanding || {};
+                    const matching = execReasoning.template_matching || {};
+                    const generation = execReasoning.sql_generation || {};
+                    const execution = execReasoning.execution || {};
+                    const responseGen = execReasoning.response_generation || {};
+                    
+                    // Update all progress steps
+                    if (understanding.intent) {
+                        const entityCount = understanding.entities_extracted?.length || 0;
+                        updateStep(1, 'complete', `Intent: ${understanding.intent} (${entityCount} entities)`);
+                    } else {
+                        updateStep(1, 'complete', 'Query analyzed');
+                    }
+                    
+                    if (matching) {
+                        if (matching.matched) {
+                            updateStep(2, 'complete', `Matched: ${matching.template_id} (${(matching.confidence * 100).toFixed(1)}%)`);
+                        } else {
+                            updateStep(2, 'warning', 'No template match - using LLM fallback');
+                        }
+                    } else {
+                        updateStep(2, 'complete', 'Template matching completed');
+                    }
+                    
+                    if (generation) {
+                        updateStep(3, 'complete', `Method: ${generation.method || matching.method || 'template'}`);
+                    } else {
+                        updateStep(3, 'complete', 'SQL generated');
+                    }
+                    
+                    if (execution && execution.success !== false) {
+                        const rows = execution.rows_returned || result.response.data?.total_rows || 0;
+                        const time = execution.execution_time_ms || 0;
+                        updateStep(4, 'complete', `${rows} rows in ${time}ms`);
+                    } else {
+                        updateStep(4, 'complete', 'Query executed');
+                    }
+                    
+                    if (responseGen) {
+                        updateStep(5, 'complete', 'Response generated');
+                    } else {
+                        updateStep(5, 'complete', 'Response ready');
+                    }
+                    
+                    // Prepare data for display
+                    const displayData = {
+                        natural_language_response: {
+                            full_response: result.message || result.response.text || '',
+                            insights: (result.response.insights || []).map(i => 
+                                typeof i === 'string' ? i : i.description || ''
+                            )
+                        },
+                        results: {
+                            data: result.response.data?.rows || [],
+                            columns: result.response.data?.columns || [],
+                            total_rows: result.response.data?.total_rows || 0,
+                            truncated: result.response.data?.truncated || false
+                        },
+                        execution_time_ms: metadata.total_time_ms || 0,
+                        steps: {
+                            generation: {
+                                method: matching.method || 'template',
+                                template_id: matching.template_id || 'N/A'
+                            }
+                        },
+                        template_candidate_id: metadata.template_candidate_id || null
+                    };
+                    
+                    // Show results
+                    displayResults(displayData);
+                    
+                    // Reload stats
+                    loadStats();
+                } else {
+                    // Show error
+                    const errorMsg = result.error_message || result.message || 'Query execution failed';
+                    displayError(errorMsg);
+                }
+                
+            } catch (error) {
+                console.error('Error executing query:', error);
+                displayError('Network error: ' + error.message);
+            } finally {
+                // Re-enable submit button
+                submitBtn.disabled = false;
+                submitBtn.textContent = '🚀 Execute Query';
+            }
+        }
+
+        function resetProgressSteps() {
+            for (let i = 1; i <= 5; i++) {
+                updateStep(i, 'pending', '');
+            }
+        }
+
+        function updateStep(stepNum, status, message = '') {
+            const step = document.getElementById(`step${stepNum}`);
+            if (!step) return;
+            
+            const statusEl = step.querySelector('.step-status');
+            
+            step.className = 'step ' + status;
+            if (message) {
+                statusEl.textContent = message;
+            }
+        }
+
+        function displayResults(result) {
+            document.getElementById('progressSection').style.display = 'none';
+            document.getElementById('resultsSection').style.display = 'block';
+            
+            currentResults = result;
+            
+            // Natural language response
+            if (result.natural_language_response) {
+                const summaryText = result.natural_language_response.full_response || '';
+                document.getElementById('nlSummary').innerHTML = 
+                    `<p class="response-text">${summaryText}</p>`;
+                
+                if (result.natural_language_response.insights && result.natural_language_response.insights.length > 0) {
+                    const insightsHtml = result.natural_language_response.insights
+                        .filter(insight => insight) // Remove empty insights
+                        .map(insight => `<li>${insight}</li>`)
+                        .join('');
+                    
+                    if (insightsHtml) {
+                        document.getElementById('nlInsights').innerHTML = 
+                            `<h4>Key Insights:</h4><ul class="insights-list">${insightsHtml}</ul>`;
+                    } else {
+                        document.getElementById('nlInsights').innerHTML = '';
+                    }
+                } else {
+                    document.getElementById('nlInsights').innerHTML = '';
+                }
+            }
+            
+            // Execution details
+            document.getElementById('execTime').textContent = `${result.execution_time_ms || 0}ms`;
+            document.getElementById('execRows').textContent = result.results.total_rows || 0;
+            document.getElementById('execMethod').textContent = 
+                result.steps?.generation?.method === 'llm_fallback' ? 'LLM Fallback' : 'Template';
+            document.getElementById('execTemplate').textContent = 
+                result.steps?.generation?.template_id || 'N/A';
+            
+            // Learning alert
+            if (result.template_candidate_id) {
+                document.getElementById('learningAlert').style.display = 'flex';
+            } else {
+                document.getElementById('learningAlert').style.display = 'none';
+            }
+            
+            // Data table
+            if (result.results.data && result.results.data.length > 0) {
+                displayDataTable(result.results);
+            }
+        }
+
+        function displayDataTable(results) {
+            const thead = document.getElementById('tableHead');
+            const tbody = document.getElementById('tableBody');
+            const footer = document.getElementById('tableFooter');
+            
+            // Clear existing
+            thead.innerHTML = '';
+            tbody.innerHTML = '';
+            
+            // Create header
+            const headerRow = document.createElement('tr');
+            results.columns.forEach(col => {
+                const th = document.createElement('th');
+                th.textContent = col;
+                headerRow.appendChild(th);
+            });
+            thead.appendChild(headerRow);
+            
+            // Create rows (limit to first 100)
+            const displayData = results.data.slice(0, 100);
+            displayData.forEach(row => {
+                const tr = document.createElement('tr');
+                results.columns.forEach(col => {
+                    const td = document.createElement('td');
+                    const value = row[col];
+                    
+                    // Format numbers
+                    if (typeof value === 'number') {
+                        if (col.toLowerCase().includes('revenue') || 
+                            col.toLowerCase().includes('rebate') || 
+                            col.toLowerCase().includes('price') ||
+                            col.toLowerCase().includes('fee')) {
+                            td.textContent = '$' + value.toLocaleString('en-US', { 
+                                minimumFractionDigits: 2, 
+                                maximumFractionDigits: 2 
+                            });
+                        } else {
+                            td.textContent = value.toLocaleString('en-US');
+                        }
+                    } else {
+                        td.textContent = value !== null && value !== undefined ? value : '';
+                    }
+                    
+                    tr.appendChild(td);
+                });
+                tbody.appendChild(tr);
+            });
+            
+            // Footer message
+            if (results.truncated || results.data.length > 100) {
+                footer.textContent = `Showing ${Math.min(100, results.data.length)} of ${results.total_rows} rows`;
+            } else {
+                footer.textContent = `Showing all ${results.total_rows} rows`;
+            }
+        }
+
+        function displayError(error) {
+            document.getElementById('progressSection').style.display = 'none';
+            document.getElementById('errorSection').style.display = 'block';
+            document.getElementById('errorMessage').textContent = error;
+        }
+
+        // Export functions
+        document.getElementById('exportCsvBtn')?.addEventListener('click', () => {
+            if (!currentResults || !currentResults.results.data) return;
+            exportToCsv(currentResults.results);
+        });
+
+        document.getElementById('exportJsonBtn')?.addEventListener('click', () => {
+            if (!currentResults) return;
+            exportToJson(currentResults);
+        });
+
+        function exportToCsv(results) {
+            const csv = [
+                results.columns.join(','),
+                ...results.data.map(row => 
+                    results.columns.map(col => {
+                        const value = row[col];
+                        return typeof value === 'string' && value.includes(',') ? `"${value}"` : value;
+                    }).join(',')
+                )
+            ].join('\n');
+            
+            downloadFile(csv, 'query_results.csv', 'text/csv');
+        }
+
+        function exportToJson(result) {
+            const json = JSON.stringify(result, null, 2);
+            downloadFile(json, 'query_results.json', 'application/json');
+        }
+
+        function downloadFile(content, filename, type) {
+            const blob = new Blob([content], { type });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+    </script>
+</body>
+</html>

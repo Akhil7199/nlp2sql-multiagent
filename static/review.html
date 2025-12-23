@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Template Review - NLP2SQL</title>
+    <link rel="stylesheet" href="/static/styles.css">
+    <style>
+        /* Processing Overlay */
+        .processing-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 10000;
+        }
+
+        .processing-overlay.active {
+            display: flex;
+        }
+
+        .processing-card {
+            background: white;
+            border-radius: 12px;
+            padding: 40px;
+            text-align: center;
+            max-width: 400px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        /* Spinner */
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 60px;
+            height: 60px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .processing-title {
+            font-size: 20px;
+            font-weight: 600;
+            color: #2d3748;
+            margin-bottom: 10px;
+        }
+
+        .processing-status {
+            font-size: 14px;
+            color: #718096;
+            margin-top: 10px;
+        }
+
+        /* Progress Steps */
+        .progress-steps {
+            margin-top: 20px;
+            text-align: left;
+        }
+
+        .progress-step {
+            display: flex;
+            align-items: center;
+            padding: 8px 0;
+            font-size: 14px;
+            color: #718096;
+        }
+
+        .progress-step.active {
+            color: #667eea;
+            font-weight: 600;
+        }
+
+        .progress-step.complete {
+            color: #48bb78;
+        }
+
+        .progress-step.error {
+            color: #f56565;
+        }
+
+        .step-icon {
+            width: 20px;
+            height: 20px;
+            margin-right: 10px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Toast Notification */
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: white;
+            padding: 16px 24px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            display: none;
+            z-index: 10001;
+            max-width: 400px;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(400px);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        .toast.show {
+            display: block;
+        }
+
+        .toast.success {
+            border-left: 4px solid #48bb78;
+        }
+
+        .toast.error {
+            border-left: 4px solid #f56565;
+        }
+
+        .toast-title {
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .toast-message {
+            font-size: 14px;
+            color: #718096;
+        }
+
+        /* Button Loading State */
+        .btn-success.loading {
+            background: #a0aec0;
+            cursor: not-allowed;
+            position: relative;
+        }
+
+        .btn-success.loading::after {
+            content: "";
+            position: absolute;
+            width: 16px;
+            height: 16px;
+            top: 50%;
+            left: 20px;
+            margin-top: -8px;
+            border: 2px solid white;
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header>
+            <h1>📋 Template Review</h1>
+            <p class="subtitle">Review and approve LLM-generated template candidates</p>
+            <nav>
+                <a href="/">Query</a>
+                <a href="/review" class="active">Review Templates</a>
+                <a href="/templates">Templates</a>
+            </nav>
+        </header>
+
+        <!-- Stats Bar -->
+        <div class="stats-bar" id="statsBar">
+            <div class="stat">
+                <span class="stat-label">Pending Review:</span>
+                <span class="stat-value" id="statsPending">-</span>
+            </div>
+            <div class="stat">
+                <span class="stat-label">Approved:</span>
+                <span class="stat-value" id="statsApproved">-</span>
+            </div>
+            <div class="stat">
+                <span class="stat-label">Rejected:</span>
+                <span class="stat-value" id="statsRejected">-</span>
+            </div>
+        </div>
+
+        <!-- Filter Tabs -->
+        <div class="filter-tabs">
+            <button class="tab-btn active" data-status="pending_review" onclick="filterByStatus('pending_review')">
+                Pending Review
+            </button>
+            <button class="tab-btn" data-status="approved" onclick="filterByStatus('approved')">
+                Approved
+            </button>
+            <button class="tab-btn" data-status="rejected" onclick="filterByStatus('rejected')">
+                Rejected
+            </button>
+        </div>
+
+        <!-- Candidates List -->
+        <div id="candidatesList" class="candidates-list">
+            <div class="loading">Loading candidates...</div>
+        </div>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="empty-state" style="display: none;">
+            <div class="empty-icon">✅</div>
+            <h3>No Pending Reviews</h3>
+            <p>All template candidates have been reviewed!</p>
+            <a href="/" class="btn-primary">Back to Query →</a>
+        </div>
+    </div>
+
+    <!-- Review Modal -->
+    <div id="reviewModal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Review Template Candidate</h2>
+                <button class="modal-close" onclick="closeModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="review-section">
+                    <h3>Original Query</h3>
+                    <div id="modalQuery" class="code-block"></div>
+                </div>
+                
+                <div class="review-section">
+                    <h3>Generated SQL</h3>
+                    <div id="modalSql" class="code-block sql-code"></div>
+                </div>
+                
+                <div class="review-section">
+                    <h3>Query Details</h3>
+                    <div class="detail-grid">
+                        <div class="detail-item">
+                            <span class="detail-label">Intent:</span>
+                            <span class="detail-value" id="modalIntent">-</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Entities:</span>
+                            <span class="detail-value" id="modalEntities">-</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Rows Returned:</span>
+                            <span class="detail-value" id="modalRows">-</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Execution Time:</span>
+                            <span class="detail-value" id="modalExecTime">-</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="review-section">
+                    <h3>Natural Language Summary</h3>
+                    <div id="modalSummary" class="code-block"></div>
+                </div>
+                
+                <div class="review-section">
+                    <h3>Review Notes (Optional)</h3>
+                    <textarea id="reviewNotes" rows="3" placeholder="Add any notes about this template..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-danger" id="rejectBtn" onclick="reviewCandidate('reject')">
+                    ❌ Reject
+                </button>
+                <button class="btn-success" id="approveBtn" onclick="reviewCandidate('approve')">
+                    ✅ Approve & Add to Templates
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Processing Overlay -->
+    <div id="processingOverlay" class="processing-overlay">
+        <div class="processing-card">
+            <div class="spinner"></div>
+            <div class="processing-title" id="processingTitle">Processing Template</div>
+            <div class="processing-status" id="processingStatus">Please wait...</div>
+            
+            <div class="progress-steps" id="progressSteps">
+                <div class="progress-step" data-step="1">
+                    <span class="step-icon">⏳</span>
+                    <span>Adding template to library</span>
+                </div>
+                <div class="progress-step" data-step="2">
+                    <span class="step-icon">⏳</span>
+                    <span>Updating candidate status</span>
+                </div>
+                <div class="progress-step" data-step="3">
+                    <span class="step-icon">⏳</span>
+                    <span>Finalizing changes</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast">
+        <div class="toast-title" id="toastTitle"></div>
+        <div class="toast-message" id="toastMessage"></div>
+    </div>
+
+    <script>
+        let currentCandidateId = null;
+        let currentStatus = 'pending_review';
+
+        // Load candidates on page load
+        loadCandidates();
+        loadStats();
+
+        async function loadStats() {
+            try {
+                const stats = await Promise.all([
+                    fetch('/api/candidates?status=pending_review').then(r => r.json()),
+                    fetch('/api/candidates?status=approved').then(r => r.json()),
+                    fetch('/api/candidates?status=rejected').then(r => r.json())
+                ]);
+                
+                document.getElementById('statsPending').textContent = stats[0].length;
+                document.getElementById('statsApproved').textContent = stats[1].length;
+                document.getElementById('statsRejected').textContent = stats[2].length;
+            } catch (error) {
+                console.error('Failed to load stats:', error);
+            }
+        }
+
+        function filterByStatus(status) {
+            currentStatus = status;
+            
+            // Update active tab
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active');
+                if (btn.dataset.status === status) {
+                    btn.classList.add('active');
+                }
+            });
+            
+            // Load candidates
+            loadCandidates();
+        }
+
+        async function loadCandidates() {
+            const listEl = document.getElementById('candidatesList');
+            const emptyEl = document.getElementById('emptyState');
+            
+            listEl.innerHTML = '<div class="loading">Loading candidates...</div>';
+            emptyEl.style.display = 'none';
+            
+            try {
+                const response = await fetch(`/api/candidates?status=${currentStatus}`);
+                const candidates = await response.json();
+                
+                if (candidates.length === 0) {
+                    listEl.innerHTML = '';
+                    if (currentStatus === 'pending_review') {
+                        emptyEl.style.display = 'block';
+                    } else {
+                        listEl.innerHTML = `<div class="empty-state"><p>No ${currentStatus.replace('_', ' ')} candidates</p></div>`;
+                    }
+                    return;
+                }
+                
+                listEl.innerHTML = candidates.map(c => createCandidateCard(c)).join('');
+            } catch (error) {
+                listEl.innerHTML = `<div class="error-message">Failed to load candidates: ${error.message}</div>`;
+            }
+        }
+
+        function createCandidateCard(candidate) {
+            const entities = Object.entries(candidate.entities)
+                .map(([k, v]) => `${k}: ${v}`)
+                .join(', ');
+            
+            const statusBadge = {
+                'pending_review': '<span class="badge badge-warning">Pending</span>',
+                'approved': '<span class="badge badge-success">Approved</span>',
+                'rejected': '<span class="badge badge-danger">Rejected</span>'
+            }[candidate.status] || '';
+            
+            const actions = candidate.status === 'pending_review' 
+                ? `<button class="btn-primary" onclick="openReviewModal('${candidate.id}')">Review →</button>`
+                : `<button class="btn-secondary" onclick="openReviewModal('${candidate.id}')">View Details</button>`;
+            
+            return `
+                <div class="candidate-card">
+                    <div class="candidate-header">
+                        <div>
+                            <h3>${candidate.query}</h3>
+                            <div class="candidate-meta">
+                                ${statusBadge}
+                                <span class="meta-item">Intent: ${candidate.intent}</span>
+                                <span class="meta-item">Created: ${new Date(candidate.created_at).toLocaleString()}</span>
+                            </div>
+                        </div>
+                        ${actions}
+                    </div>
+                    <div class="candidate-details">
+                        <div class="detail-item">
+                            <strong>Entities:</strong> ${entities}
+                        </div>
+                        <div class="detail-item">
+                            <strong>Performance:</strong> 
+                            ${candidate.execution_metrics.row_count} rows in ${candidate.execution_metrics.execution_time_ms}ms
+                        </div>
+                        ${candidate.review_notes ? `<div class="detail-item"><strong>Notes:</strong> ${candidate.review_notes}</div>` : ''}
+                    </div>
+                </div>
+            `;
+        }
+
+        async function openReviewModal(candidateId) {
+            currentCandidateId = candidateId;
+            
+            try {
+                const response = await fetch(`/api/candidates/${candidateId}`);
+                const candidate = await response.json();
+                
+                // Populate modal
+                document.getElementById('modalQuery').textContent = candidate.query;
+                document.getElementById('modalSql').textContent = candidate.generated_sql;
+                document.getElementById('modalIntent').textContent = candidate.intent;
+                
+                const entities = Object.entries(candidate.entities)
+                    .map(([k, v]) => `${k}: ${v}`)
+                    .join(', ');
+                document.getElementById('modalEntities').textContent = entities;
+                
+                document.getElementById('modalRows').textContent = candidate.execution_metrics.row_count;
+                document.getElementById('modalExecTime').textContent = `${candidate.execution_metrics.execution_time_ms}ms`;
+                document.getElementById('modalSummary').textContent = candidate.natural_language_summary;
+                document.getElementById('reviewNotes').value = '';
+                
+                // Show modal
+                document.getElementById('reviewModal').style.display = 'flex';
+            } catch (error) {
+                showToast('Error', 'Failed to load candidate details: ' + error.message, 'error');
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('reviewModal').style.display = 'none';
+            currentCandidateId = null;
+        }
+
+        async function reviewCandidate(action) {
+            if (!currentCandidateId) return;
+            
+            const notes = document.getElementById('reviewNotes').value;
+            const approveBtn = document.getElementById('approveBtn');
+            const rejectBtn = document.getElementById('rejectBtn');
+            
+            if (action === 'approve') {
+                // Show processing overlay
+                showProcessingOverlay();
+                
+                // Close modal
+                document.getElementById('reviewModal').style.display = 'none';
+                
+                // Simulate progress steps
+                setTimeout(() => updateProgressStep(1, 'active'), 500);
+                
+                try {
+                    const startTime = Date.now();
+                    
+                    const response = await fetch(`/api/candidates/${currentCandidateId}/review`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action, notes })
+                    });
+                    
+                    const result = await response.json();
+                    console.log('Review result:', result);
+                    
+                    // Ensure minimum display time of 2 seconds for better UX
+                    const elapsed = Date.now() - startTime;
+                    if (elapsed < 2000) {
+                        await new Promise(resolve => setTimeout(resolve, 2000 - elapsed));
+                    }
+                    
+                    if (result.success) {
+                        // Mark all steps complete
+                        updateProgressStep(1, 'complete');
+                        updateProgressStep(2, 'active');
+                        
+                        setTimeout(() => {
+                            updateProgressStep(2, 'complete');
+                            updateProgressStep(3, 'active');
+                            
+                            setTimeout(() => {
+                                updateProgressStep(3, 'complete');
+                                hideProcessingOverlay();
+                                
+                                // Show success toast with actual message
+                                showToast(
+                                    'Success!',
+                                    result.message || 'Template approved successfully!',
+                                    'success'
+                                );
+                                
+                                // Reload data
+                                loadCandidates();
+                                loadStats();
+                            }, 1000);
+                        }, 1000);
+                    } else {
+                        updateProgressStep(1, 'error');
+                        hideProcessingOverlay();
+                        showToast('Error', result.message || 'Failed to approve template', 'error');
+                    }
+                } catch (error) {
+                    updateProgressStep(1, 'error');
+                    hideProcessingOverlay();
+                    showToast('Error', 'Failed to review candidate: ' + error.message, 'error');
+                }
+            } else {
+                // Reject - simple and fast
+                rejectBtn.disabled = true;
+                approveBtn.disabled = true;
+                
+                try {
+                    const response = await fetch(`/api/candidates/${currentCandidateId}/review`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action, notes })
+                    });
+                    
+                    const result = await response.json();
+                    
+                    if (result.success) {
+                        showToast('Rejected', 'Template candidate has been rejected.', 'error');
+                        closeModal();
+                        loadCandidates();
+                        loadStats();
+                    } else {
+                        showToast('Error', result.message || 'Failed to reject template', 'error');
+                    }
+                } catch (error) {
+                    showToast('Error', 'Failed to review candidate: ' + error.message, 'error');
+                } finally {
+                    rejectBtn.disabled = false;
+                    approveBtn.disabled = false;
+                }
+            }
+        }
+
+        function showProcessingOverlay() {
+            const overlay = document.getElementById('processingOverlay');
+            overlay.classList.add('active');
+            
+            // Reset all steps
+            document.querySelectorAll('.progress-step').forEach(step => {
+                step.classList.remove('active', 'complete', 'error');
+                step.querySelector('.step-icon').textContent = '⏳';
+            });
+        }
+
+        function hideProcessingOverlay() {
+            const overlay = document.getElementById('processingOverlay');
+            overlay.classList.remove('active');
+        }
+
+        function updateProgressStep(stepNumber, status) {
+            const step = document.querySelector(`.progress-step[data-step="${stepNumber}"]`);
+            if (!step) return;
+            
+            step.classList.remove('active', 'complete', 'error');
+            
+            if (status === 'active') {
+                step.classList.add('active');
+                step.querySelector('.step-icon').textContent = '⏳';
+            } else if (status === 'complete') {
+                step.classList.add('complete');
+                step.querySelector('.step-icon').textContent = '✓';
+            } else if (status === 'error') {
+                step.classList.add('error');
+                step.querySelector('.step-icon').textContent = '✗';
+            }
+        }
+
+        function showToast(title, message, type = 'success') {
+            const toast = document.getElementById('toast');
+            const toastTitle = document.getElementById('toastTitle');
+            const toastMessage = document.getElementById('toastMessage');
+            
+            toastTitle.textContent = title;
+            toastMessage.textContent = message;
+            
+            toast.className = `toast ${type} show`;
+            
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 5000);
+        }
+
+        // Close modal on outside click
+        window.onclick = function(event) {
+            const modal = document.getElementById('reviewModal');
+            if (event.target === modal) {
+                closeModal();
+            }
+        }
+
+        // Close modal on escape key
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'Escape') {
+                const overlay = document.getElementById('processingOverlay');
+                if (!overlay.classList.contains('active')) {
+                    closeModal();
+                }
+            }
+        });
+    </script>
+</body>
+</html>

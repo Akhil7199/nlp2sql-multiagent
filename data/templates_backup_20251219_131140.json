@@ -1,0 +1,957 @@
+{
+  "version": "1.0.0",
+  "created_at": "2025-12-03T19:34:41.535037",
+  "updated_at": "2025-12-19T03:03:48.795554",
+  "templates": [
+    {
+      "query_id": "trino_ad052c32",
+      "canonical_prompt": "Get quarterly gross-to-net waterfall for brand and PBM",
+      "description": "Quarterly gross-to-net waterfall analysis with NDC-level detail, showing quantity, gross revenue, WAC price, base rebate, admin fees, total discounts, net revenue, and net price per unit, grouped by PBM, brand, NDC, channel, and fiscal quarter",
+      "intents": [
+        "aggregation"
+      ],
+      "required_entities": [
+        "brand_name",
+        "organization"
+      ],
+      "optional_entities": [],
+      "sql_template": "WITH base AS (\n    SELECT \n        t.pbm_name, \n        t.brand_name, \n        t.ndc9,\n        t.ndc11,\n        t.channel_name, \n        t.measure, \n        t.value, \n        t.period\n    FROM \"fundae_ai\".\"ai_datasets\".\"transaction_master\" t\n    WHERE (lower(t.brand_name) LIKE '%{{brand_name}}%')\n      AND lower(t.pbm_name) LIKE '%{{pbm_name}}%'\n      AND upper(trim(t.measure)) IN ('GROSS REVENUE', 'BASE REBATE', 'ADMIN FEE', 'QUANTITY')\n),\nagg AS (\n    SELECT\n        b.pbm_name, \n        b.brand_name,\n        b.ndc9,\n        b.ndc11,\n        b.channel_name,\n        date_trunc('quarter', b.period) AS quarter_start,\n        SUM(CASE WHEN upper(trim(b.measure)) = 'QUANTITY' THEN b.value ELSE 0 END) AS total_quantity,\n        SUM(CASE WHEN upper(trim(b.measure)) = 'GROSS REVENUE' THEN b.value ELSE 0 END) AS gross_revenue,\n        SUM(CASE WHEN upper(trim(b.measure)) = 'BASE REBATE' THEN b.value ELSE 0 END) AS base_rebate,\n        SUM(CASE WHEN upper(trim(b.measure)) = 'ADMIN FEE' THEN b.value ELSE 0 END) AS admin_fee\n    FROM base b\n    GROUP BY b.pbm_name, b.brand_name, b.ndc9, b.ndc11, b.channel_name, date_trunc('quarter', b.period)\n)\nSELECT\n    a.pbm_name AS \"PBM Name\",\n    a.brand_name AS \"Brand Name\",\n    a.ndc11 AS \"NDC-11\",\n    COALESCE(a.channel_name, 'Not Specified') AS \"Channel\",\n    format('Q%s-%s', quarter(a.quarter_start), date_format(a.quarter_start, '%Y')) AS \"Year Quarter\",\n    a.total_quantity AS \"Total Quantity\",\n    a.gross_revenue AS \"Gross Revenue ($)\",\n    round(a.gross_revenue / NULLIF(a.total_quantity, 0), 2) AS \"Average WAC Price ($)\",\n    a.base_rebate AS \"Base Rebate ($)\",\n    round(a.base_rebate / NULLIF(a.gross_revenue, 0), 2) AS \"Base Rebate % of Gross\",\n    a.admin_fee AS \"Admin Fee ($)\",\n    round(a.admin_fee / NULLIF(a.gross_revenue, 0), 2) AS \"Admin Fee % of Gross\",\n    (a.base_rebate + a.admin_fee) AS \"Total Discounts ($)\",\n    (a.gross_revenue - (a.base_rebate + a.admin_fee)) AS \"Net Revenue ($)\",\n    round((a.gross_revenue - (a.base_rebate + a.admin_fee)) / NULLIF(a.total_quantity, 0), 2) AS \"Net Price per Unit ($)\",\n    round((a.gross_revenue - (a.base_rebate + a.admin_fee)) / NULLIF(a.gross_revenue, 0), 2) AS \"Net Revenue % of Gross\"\nFROM agg a\nORDER BY a.quarter_start DESC, a.pbm_name, a.brand_name, a.ndc11, a.channel_name\nLIMIT 10000",
+      "table_dependencies": [
+        "transaction_master"
+      ],
+      "column_mappings": {
+        "brand_name": "brand_name",
+        "organization": "pbm_name"
+      },
+      "example_prompts": [
+        "Show me a gross to net waterfall for Rofloxisolo with PBM Zinc, broken out by PBM, brand, product, channel, and fiscal quarter",
+        "For Rofloxisolo under PBM Zinc, generate a quarterly gross to net view by PBM, brand, product name, and channel",
+        "Build a gross to net waterfall for Rofloxisolo with PBM Zinc, grouped by PBM, brand, product, channel, and year quarter",
+        "I want a quarter by quarter gross to net breakdown for Rofloxisolo with PBM Zinc",
+        "Create a gross to net waterfall for Rofloxisolo when partnered with PBM Zinc",
+        "Give me a quarterly gross to net view for Rofloxisolo with PBM Zinc",
+        "For Rofloxisolo on PBM Zinc, show a gross to net waterfall by PBM, brand, product, channel, and fiscal quarter",
+        "Build a report for Rofloxisolo with PBM Zinc that lists quantity, gross revenue, WAC price, base rebate",
+        "Show a gross to net waterfall for Rofloxisolo tied to PBM Zinc, grouped by PBM, brand, product, and channel",
+        "Give me a quarterly gross to net summary for Rofloxisolo with PBM Zinc",
+        "Produce a gross to net waterfall table for Rofloxisolo under PBM Zinc",
+        "For Rofloxisolo with PBM Zinc, calculate a quarterly gross to net profile",
+        "I need a gross to net waterfall for Rofloxisolo and PBM Zinc",
+        "Generate a gross to net view for Rofloxisolo with PBM Zinc by year quarter",
+        "For the combination of Rofloxisolo and PBM Zinc, show gross to net results",
+        "Please return a gross to net waterfall for Rofloxisolo with PBM Zinc at a quarterly level",
+        "Build a finance-ready gross to net view for Rofloxisolo plus PBM Zinc",
+        "Show quarterly gross to net metrics for Rofloxisolo with PBM Zinc",
+        "For Rofloxisolo on PBM Zinc, create a gross to net waterfall by quarter",
+        "I need a quarter over quarter gross to net comparison for Rofloxisolo with PBM Zinc",
+        "Produce a gross to net waterfall for Rofloxisolo working with PBM Zinc",
+        "For the Rofloxisolo and PBM Zinc relationship, summarize by quarter",
+        "Show a quarter-based gross to net waterfall for Rofloxisolo with PBM Zinc",
+        "Build a gross to net report for Rofloxisolo under PBM Zinc",
+        "Provide a gross to net waterfall analysis for Rofloxisolo with PBM Zinc"
+      ],
+      "embedding_vector": null,
+      "usage_count": 0,
+      "success_rate": 1.0,
+      "created_at": "2025-12-03T19:50:35.183934",
+      "last_modified": "2025-12-17T21:55:54.307914",
+      "is_active": true,
+      "version": 1,
+      "parent_id": null,
+      "tags": [
+        "gross-to-net",
+        "financial",
+        "quarterly",
+        "waterfall",
+        "trino-training"
+      ],
+      "sqlagent_intents": [
+        "aggregation"
+      ],
+      "ner_intent": "Analyze and return Quarterly gross-to-net waterfall analysis with NDC-level detail, showing quantity, gross revenue, WAC price, base rebate, admin fees, total discounts,",
+      "ner_context": "Market access and finance teams need this analysis to make data-driven decisions about pricing, rebates, and channel performance."
+    },
+    {
+      "query_id": "trino_57cdb33e",
+      "canonical_prompt": "Get quarterly gross-to-net waterfall for brand and PBM",
+      "description": "Quarterly gross-to-net waterfall analysis with NDC-level detail, showing quantity, gross revenue, WAC price, base rebate, admin fees, total discounts, net revenue, and net price per unit, grouped by PBM, brand, NDC, channel, and fiscal quarter",
+      "intents": [
+        "aggregation"
+      ],
+      "required_entities": [
+        "brand_name",
+        "organization"
+      ],
+      "optional_entities": [],
+      "sql_template": "WITH base AS (\n    SELECT \n        t.pbm_name, \n        t.brand_name, \n        t.ndc9,\n        t.ndc11,\n        t.channel_name, \n        t.measure, \n        t.value, \n        t.period\n    FROM \"fundae_ai\".\"ai_datasets\".\"transaction_master\" t\n    WHERE (lower(t.brand_name) LIKE '%{{brand_name}}%')\n      AND lower(t.pbm_name) LIKE '%{{pbm_name}}%'\n      AND upper(trim(t.measure)) IN ('GROSS REVENUE', 'BASE REBATE', 'ADMIN FEE', 'QUANTITY')\n),\nagg AS (\n    SELECT\n        b.pbm_name, \n        b.brand_name,\n        b.ndc9,\n        b.ndc11,\n        b.channel_name,\n        date_trunc('quarter', b.period) AS quarter_start,\n        SUM(CASE WHEN upper(trim(b.measure)) = 'QUANTITY' THEN b.value ELSE 0 END) AS total_quantity,\n        SUM(CASE WHEN upper(trim(b.measure)) = 'GROSS REVENUE' THEN b.value ELSE 0 END) AS gross_revenue,\n        SUM(CASE WHEN upper(trim(b.measure)) = 'BASE REBATE' THEN b.value ELSE 0 END) AS base_rebate,\n        SUM(CASE WHEN upper(trim(b.measure)) = 'ADMIN FEE' THEN b.value ELSE 0 END) AS admin_fee\n    FROM base b\n    GROUP BY b.pbm_name, b.brand_name, b.ndc9, b.ndc11, b.channel_name, date_trunc('quarter', b.period)\n)\nSELECT\n    a.pbm_name AS \"PBM Name\",\n    a.brand_name AS \"Brand Name\",\n    a.ndc11 AS \"NDC-11\",\n    COALESCE(a.channel_name, 'Not Specified') AS \"Channel\",\n    format('Q%s-%s', quarter(a.quarter_start), date_format(a.quarter_start, '%Y')) AS \"Year Quarter\",\n    a.total_quantity AS \"Total Quantity\",\n    a.gross_revenue AS \"Gross Revenue ($)\",\n    round(a.gross_revenue / NULLIF(a.total_quantity, 0), 2) AS \"Average WAC Price ($)\",\n    a.base_rebate AS \"Base Rebate ($)\",\n    round(a.base_rebate / NULLIF(a.gross_revenue, 0), 2) AS \"Base Rebate % of Gross\",\n    a.admin_fee AS \"Admin Fee ($)\",\n    round(a.admin_fee / NULLIF(a.gross_revenue, 0), 2) AS \"Admin Fee % of Gross\",\n    (a.base_rebate + a.admin_fee) AS \"Total Discounts ($)\",\n    (a.gross_revenue - (a.base_rebate + a.admin_fee)) AS \"Net Revenue ($)\",\n    round((a.gross_revenue - (a.base_rebate + a.admin_fee)) / NULLIF(a.total_quantity, 0), 2) AS \"Net Price per Unit ($)\",\n    round((a.gross_revenue - (a.base_rebate + a.admin_fee)) / NULLIF(a.gross_revenue, 0), 2) AS \"Net Revenue % of Gross\"\nFROM agg a\nORDER BY a.quarter_start DESC, a.pbm_name, a.brand_name, a.ndc11, a.channel_name\nLIMIT 10000",
+      "table_dependencies": [
+        "transaction_master"
+      ],
+      "column_mappings": {
+        "brand_name": "brand_name",
+        "organization": "pbm_name"
+      },
+      "example_prompts": [
+        "Show me a gross to net waterfall for Rofloxisolo with PBM Zinc, broken out by PBM, brand, product, channel, and fiscal quarter",
+        "For Rofloxisolo under PBM Zinc, generate a quarterly gross to net view by PBM, brand, product name, and channel",
+        "Build a gross to net waterfall for Rofloxisolo with PBM Zinc, grouped by PBM, brand, product, channel, and year quarter",
+        "I want a quarter by quarter gross to net breakdown for Rofloxisolo with PBM Zinc",
+        "Create a gross to net waterfall for Rofloxisolo when partnered with PBM Zinc",
+        "Give me a quarterly gross to net view for Rofloxisolo with PBM Zinc",
+        "For Rofloxisolo on PBM Zinc, show a gross to net waterfall by PBM, brand, product, channel, and fiscal quarter",
+        "Build a report for Rofloxisolo with PBM Zinc that lists quantity, gross revenue, WAC price, base rebate",
+        "Show a gross to net waterfall for Rofloxisolo tied to PBM Zinc, grouped by PBM, brand, product, and channel",
+        "Give me a quarterly gross to net summary for Rofloxisolo with PBM Zinc",
+        "Produce a gross to net waterfall table for Rofloxisolo under PBM Zinc",
+        "For Rofloxisolo with PBM Zinc, calculate a quarterly gross to net profile",
+        "I need a gross to net waterfall for Rofloxisolo and PBM Zinc",
+        "Generate a gross to net view for Rofloxisolo with PBM Zinc by year quarter",
+        "For the combination of Rofloxisolo and PBM Zinc, show gross to net results",
+        "Please return a gross to net waterfall for Rofloxisolo with PBM Zinc at a quarterly level",
+        "Build a finance-ready gross to net view for Rofloxisolo plus PBM Zinc",
+        "Show quarterly gross to net metrics for Rofloxisolo with PBM Zinc",
+        "For Rofloxisolo on PBM Zinc, create a gross to net waterfall by quarter",
+        "I need a quarter over quarter gross to net comparison for Rofloxisolo with PBM Zinc",
+        "Produce a gross to net waterfall for Rofloxisolo working with PBM Zinc",
+        "For the Rofloxisolo and PBM Zinc relationship, summarize by quarter",
+        "Show a quarter-based gross to net waterfall for Rofloxisolo with PBM Zinc",
+        "Build a gross to net report for Rofloxisolo under PBM Zinc",
+        "Provide a gross to net waterfall analysis for Rofloxisolo with PBM Zinc"
+      ],
+      "embedding_vector": null,
+      "usage_count": 0,
+      "success_rate": 1.0,
+      "created_at": "2025-12-03T19:57:32.278880",
+      "last_modified": "2025-12-17T21:55:54.307914",
+      "is_active": true,
+      "version": 1,
+      "parent_id": null,
+      "tags": [
+        "gross-to-net",
+        "financial",
+        "quarterly",
+        "waterfall",
+        "trino-training"
+      ],
+      "sqlagent_intents": [
+        "aggregation"
+      ],
+      "ner_intent": "Analyze and return Quarterly gross-to-net waterfall analysis with NDC-level detail, showing quantity, gross revenue, WAC price, base rebate, admin fees, total discounts,",
+      "ner_context": "Market access and finance teams need this analysis to make data-driven decisions about pricing, rebates, and channel performance."
+    },
+    {
+      "query_id": "trino_a206c80f",
+      "canonical_prompt": "Get quarterly gross-to-net waterfall for brand and PBM",
+      "description": "Quarterly gross-to-net waterfall analysis with NDC-level detail, showing quantity, gross revenue, WAC price, base rebate, admin fees, total discounts, net revenue, and net price per unit, grouped by PBM, brand, NDC, channel, and fiscal quarter",
+      "intents": [
+        "aggregation"
+      ],
+      "required_entities": [
+        "brand_name",
+        "organization"
+      ],
+      "optional_entities": [],
+      "sql_template": "WITH base AS (\n    SELECT \n        t.pbm_name, \n        t.brand_name, \n        t.ndc9,\n        t.ndc11,\n        t.channel_name, \n        t.measure, \n        t.value, \n        t.period\n    FROM \"fundae_ai\".\"ai_datasets\".\"transaction_master\" t\n    WHERE (lower(t.brand_name) LIKE '%{{brand_name}}%')\n      AND lower(t.pbm_name) LIKE '%{{pbm_name}}%'\n      AND upper(trim(t.measure)) IN ('GROSS REVENUE', 'BASE REBATE', 'ADMIN FEE', 'QUANTITY')\n),\nagg AS (\n    SELECT\n        b.pbm_name, \n        b.brand_name,\n        b.ndc9,\n        b.ndc11,\n        b.channel_name,\n        date_trunc('quarter', b.period) AS quarter_start,\n        SUM(CASE WHEN upper(trim(b.measure)) = 'QUANTITY' THEN b.value ELSE 0 END) AS total_quantity,\n        SUM(CASE WHEN upper(trim(b.measure)) = 'GROSS REVENUE' THEN b.value ELSE 0 END) AS gross_revenue,\n        SUM(CASE WHEN upper(trim(b.measure)) = 'BASE REBATE' THEN b.value ELSE 0 END) AS base_rebate,\n        SUM(CASE WHEN upper(trim(b.measure)) = 'ADMIN FEE' THEN b.value ELSE 0 END) AS admin_fee\n    FROM base b\n    GROUP BY b.pbm_name, b.brand_name, b.ndc9, b.ndc11, b.channel_name, date_trunc('quarter', b.period)\n)\nSELECT\n    a.pbm_name AS \"PBM Name\",\n    a.brand_name AS \"Brand Name\",\n    a.ndc11 AS \"NDC-11\",\n    COALESCE(a.channel_name, 'Not Specified') AS \"Channel\",\n    format('Q%s-%s', quarter(a.quarter_start), date_format(a.quarter_start, '%Y')) AS \"Year Quarter\",\n    a.total_quantity AS \"Total Quantity\",\n    a.gross_revenue AS \"Gross Revenue ($)\",\n    round(a.gross_revenue / NULLIF(a.total_quantity, 0), 2) AS \"Average WAC Price ($)\",\n    a.base_rebate AS \"Base Rebate ($)\",\n    round(a.base_rebate / NULLIF(a.gross_revenue, 0), 2) AS \"Base Rebate % of Gross\",\n    a.admin_fee AS \"Admin Fee ($)\",\n    round(a.admin_fee / NULLIF(a.gross_revenue, 0), 2) AS \"Admin Fee % of Gross\",\n    (a.base_rebate + a.admin_fee) AS \"Total Discounts ($)\",\n    (a.gross_revenue - (a.base_rebate + a.admin_fee)) AS \"Net Revenue ($)\",\n    round((a.gross_revenue - (a.base_rebate + a.admin_fee)) / NULLIF(a.total_quantity, 0), 2) AS \"Net Price per Unit ($)\",\n    round((a.gross_revenue - (a.base_rebate + a.admin_fee)) / NULLIF(a.gross_revenue, 0), 2) AS \"Net Revenue % of Gross\"\nFROM agg a\nORDER BY a.quarter_start DESC, a.pbm_name, a.brand_name, a.ndc11, a.channel_name\nLIMIT 10000",
+      "table_dependencies": [
+        "transaction_master"
+      ],
+      "column_mappings": {
+        "brand_name": "brand_name",
+        "organization": "pbm_name"
+      },
+      "example_prompts": [
+        "Show me a gross to net waterfall for Rofloxisolo with PBM Zinc, broken out by PBM, brand, product, channel, and fiscal quarter",
+        "For Rofloxisolo under PBM Zinc, generate a quarterly gross to net view by PBM, brand, product name, and channel",
+        "Build a gross to net waterfall for Rofloxisolo with PBM Zinc, grouped by PBM, brand, product, channel, and year quarter",
+        "I want a quarter by quarter gross to net breakdown for Rofloxisolo with PBM Zinc",
+        "Create a gross to net waterfall for Rofloxisolo when partnered with PBM Zinc",
+        "Give me a quarterly gross to net view for Rofloxisolo with PBM Zinc",
+        "For Rofloxisolo on PBM Zinc, show a gross to net waterfall by PBM, brand, product, channel, and fiscal quarter",
+        "Build a report for Rofloxisolo with PBM Zinc that lists quantity, gross revenue, WAC price, base rebate",
+        "Show a gross to net waterfall for Rofloxisolo tied to PBM Zinc, grouped by PBM, brand, product, and channel",
+        "Give me a quarterly gross to net summary for Rofloxisolo with PBM Zinc",
+        "Produce a gross to net waterfall table for Rofloxisolo under PBM Zinc",
+        "For Rofloxisolo with PBM Zinc, calculate a quarterly gross to net profile",
+        "I need a gross to net waterfall for Rofloxisolo and PBM Zinc",
+        "Generate a gross to net view for Rofloxisolo with PBM Zinc by year quarter",
+        "For the combination of Rofloxisolo and PBM Zinc, show gross to net results",
+        "Please return a gross to net waterfall for Rofloxisolo with PBM Zinc at a quarterly level",
+        "Build a finance-ready gross to net view for Rofloxisolo plus PBM Zinc",
+        "Show quarterly gross to net metrics for Rofloxisolo with PBM Zinc",
+        "For Rofloxisolo on PBM Zinc, create a gross to net waterfall by quarter",
+        "I need a quarter over quarter gross to net comparison for Rofloxisolo with PBM Zinc",
+        "Produce a gross to net waterfall for Rofloxisolo working with PBM Zinc",
+        "For the Rofloxisolo and PBM Zinc relationship, summarize by quarter",
+        "Show a quarter-based gross to net waterfall for Rofloxisolo with PBM Zinc",
+        "Build a gross to net report for Rofloxisolo under PBM Zinc",
+        "Provide a gross to net waterfall analysis for Rofloxisolo with PBM Zinc"
+      ],
+      "embedding_vector": null,
+      "usage_count": 0,
+      "success_rate": 1.0,
+      "created_at": "2025-12-03T20:42:23.823220",
+      "last_modified": "2025-12-17T21:55:54.307914",
+      "is_active": true,
+      "version": 1,
+      "parent_id": null,
+      "tags": [
+        "gross-to-net",
+        "financial",
+        "quarterly",
+        "waterfall",
+        "trino-training"
+      ],
+      "sqlagent_intents": [
+        "aggregation"
+      ],
+      "ner_intent": "Analyze and return Quarterly gross-to-net waterfall analysis with NDC-level detail, showing quantity, gross revenue, WAC price, base rebate, admin fees, total discounts,",
+      "ner_context": "Market access and finance teams need this analysis to make data-driven decisions about pricing, rebates, and channel performance."
+    },
+    {
+      "query_id": "trino_14b17217",
+      "canonical_prompt": "Get quarterly gross-to-net waterfall for brand and PBM",
+      "description": "Quarterly gross-to-net waterfall analysis with NDC-level detail, showing quantity, gross revenue, WAC price, base rebate, admin fees, total discounts, net revenue, and net price per unit, grouped by PBM, brand, NDC, channel, and fiscal quarter",
+      "intents": [
+        "aggregation"
+      ],
+      "required_entities": [
+        "brand_name",
+        "organization"
+      ],
+      "optional_entities": [],
+      "sql_template": "WITH base AS (\n    SELECT \n        t.pbm_name, \n        t.brand_name, \n        t.ndc9,\n        t.ndc11,\n        t.channel_name, \n        t.measure, \n        t.value, \n        t.period\n    FROM \"fundae_ai\".\"ai_datasets\".\"transaction_master\" t\n    WHERE (lower(t.brand_name) LIKE '%{{brand_name}}%')\n      AND lower(t.pbm_name) LIKE '%{{pbm_name}}%'\n      AND upper(trim(t.measure)) IN ('GROSS REVENUE', 'BASE REBATE', 'ADMIN FEE', 'QUANTITY')\n),\nagg AS (\n    SELECT\n        b.pbm_name, \n        b.brand_name,\n        b.ndc9,\n        b.ndc11,\n        b.channel_name,\n        date_trunc('quarter', b.period) AS quarter_start,\n        SUM(CASE WHEN upper(trim(b.measure)) = 'QUANTITY' THEN b.value ELSE 0 END) AS total_quantity,\n        SUM(CASE WHEN upper(trim(b.measure)) = 'GROSS REVENUE' THEN b.value ELSE 0 END) AS gross_revenue,\n        SUM(CASE WHEN upper(trim(b.measure)) = 'BASE REBATE' THEN b.value ELSE 0 END) AS base_rebate,\n        SUM(CASE WHEN upper(trim(b.measure)) = 'ADMIN FEE' THEN b.value ELSE 0 END) AS admin_fee\n    FROM base b\n    GROUP BY b.pbm_name, b.brand_name, b.ndc9, b.ndc11, b.channel_name, date_trunc('quarter', b.period)\n)\nSELECT\n    a.pbm_name AS \"PBM Name\",\n    a.brand_name AS \"Brand Name\",\n    a.ndc11 AS \"NDC-11\",\n    COALESCE(a.channel_name, 'Not Specified') AS \"Channel\",\n    format('Q%s-%s', quarter(a.quarter_start), date_format(a.quarter_start, '%Y')) AS \"Year Quarter\",\n    a.total_quantity AS \"Total Quantity\",\n    a.gross_revenue AS \"Gross Revenue ($)\",\n    round(a.gross_revenue / NULLIF(a.total_quantity, 0), 2) AS \"Average WAC Price ($)\",\n    a.base_rebate AS \"Base Rebate ($)\",\n    round(a.base_rebate / NULLIF(a.gross_revenue, 0), 2) AS \"Base Rebate % of Gross\",\n    a.admin_fee AS \"Admin Fee ($)\",\n    round(a.admin_fee / NULLIF(a.gross_revenue, 0), 2) AS \"Admin Fee % of Gross\",\n    (a.base_rebate + a.admin_fee) AS \"Total Discounts ($)\",\n    (a.gross_revenue - (a.base_rebate + a.admin_fee)) AS \"Net Revenue ($)\",\n    round((a.gross_revenue - (a.base_rebate + a.admin_fee)) / NULLIF(a.total_quantity, 0), 2) AS \"Net Price per Unit ($)\",\n    round((a.gross_revenue - (a.base_rebate + a.admin_fee)) / NULLIF(a.gross_revenue, 0), 2) AS \"Net Revenue % of Gross\"\nFROM agg a\nORDER BY a.quarter_start DESC, a.pbm_name, a.brand_name, a.ndc11, a.channel_name\nLIMIT 10000",
+      "table_dependencies": [
+        "transaction_master"
+      ],
+      "column_mappings": {
+        "brand_name": "brand_name",
+        "organization": "pbm_name"
+      },
+      "example_prompts": [
+        "Show me a gross to net waterfall for Rofloxisolo with PBM Zinc, broken out by PBM, brand, product, channel, and fiscal quarter",
+        "For Rofloxisolo under PBM Zinc, generate a quarterly gross to net view by PBM, brand, product name, and channel",
+        "Build a gross to net waterfall for Rofloxisolo with PBM Zinc, grouped by PBM, brand, product, channel, and year quarter",
+        "I want a quarter by quarter gross to net breakdown for Rofloxisolo with PBM Zinc",
+        "Create a gross to net waterfall for Rofloxisolo when partnered with PBM Zinc",
+        "Give me a quarterly gross to net view for Rofloxisolo with PBM Zinc",
+        "For Rofloxisolo on PBM Zinc, show a gross to net waterfall by PBM, brand, product, channel, and fiscal quarter",
+        "Build a report for Rofloxisolo with PBM Zinc that lists quantity, gross revenue, WAC price, base rebate",
+        "Show a gross to net waterfall for Rofloxisolo tied to PBM Zinc, grouped by PBM, brand, product, and channel",
+        "Give me a quarterly gross to net summary for Rofloxisolo with PBM Zinc",
+        "Produce a gross to net waterfall table for Rofloxisolo under PBM Zinc",
+        "For Rofloxisolo with PBM Zinc, calculate a quarterly gross to net profile",
+        "I need a gross to net waterfall for Rofloxisolo and PBM Zinc",
+        "Generate a gross to net view for Rofloxisolo with PBM Zinc by year quarter",
+        "For the combination of Rofloxisolo and PBM Zinc, show gross to net results",
+        "Please return a gross to net waterfall for Rofloxisolo with PBM Zinc at a quarterly level",
+        "Build a finance-ready gross to net view for Rofloxisolo plus PBM Zinc",
+        "Show quarterly gross to net metrics for Rofloxisolo with PBM Zinc",
+        "For Rofloxisolo on PBM Zinc, create a gross to net waterfall by quarter",
+        "I need a quarter over quarter gross to net comparison for Rofloxisolo with PBM Zinc",
+        "Produce a gross to net waterfall for Rofloxisolo working with PBM Zinc",
+        "For the Rofloxisolo and PBM Zinc relationship, summarize by quarter",
+        "Show a quarter-based gross to net waterfall for Rofloxisolo with PBM Zinc",
+        "Build a gross to net report for Rofloxisolo under PBM Zinc",
+        "Provide a gross to net waterfall analysis for Rofloxisolo with PBM Zinc"
+      ],
+      "embedding_vector": null,
+      "usage_count": 0,
+      "success_rate": 1.0,
+      "created_at": "2025-12-03T21:02:02.196921",
+      "last_modified": "2025-12-17T21:55:54.307914",
+      "is_active": true,
+      "version": 1,
+      "parent_id": null,
+      "tags": [
+        "gross-to-net",
+        "financial",
+        "quarterly",
+        "waterfall",
+        "trino-training"
+      ],
+      "sqlagent_intents": [
+        "aggregation"
+      ],
+      "ner_intent": "Analyze and return Quarterly gross-to-net waterfall analysis with NDC-level detail, showing quantity, gross revenue, WAC price, base rebate, admin fees, total discounts,",
+      "ner_context": "Market access and finance teams need this analysis to make data-driven decisions about pricing, rebates, and channel performance."
+    },
+    {
+      "query_id": "trino_comparison_001",
+      "canonical_prompt": "Compare gross to net performance for multiple brands",
+      "description": "Quarterly comparison of gross to net metrics for multiple brands, showing quantity, gross revenue, rebates, and net revenue side by side",
+      "intents": [
+        "comparison",
+        "trend_analysis"
+      ],
+      "required_entities": [
+        "brand_name"
+      ],
+      "optional_entities": [
+        "organization",
+        "year",
+        "quarter"
+      ],
+      "sql_template": "WITH brand_data AS (\n  SELECT \n    brand_name,\n    date_trunc('quarter', period) AS quarter_start,\n    SUM(CASE WHEN upper(trim(measure)) = 'QUANTITY' THEN value ELSE 0 END) AS total_quantity,\n    SUM(CASE WHEN upper(trim(measure)) = 'GROSS_REVENUE' THEN value ELSE 0 END) AS gross_revenue,\n    SUM(CASE WHEN upper(trim(measure)) = 'BASE_REBATE' THEN value ELSE 0 END) AS base_rebate,\n    SUM(CASE WHEN upper(trim(measure)) = 'ADMIN_FEE' THEN value ELSE 0 END) AS admin_fee\n  FROM \"fundae_ai\".\"ai_datasets\".\"transaction_master\"\n  WHERE upper(trim(measure)) IN ('GROSS_REVENUE', 'BASE_REBATE', 'ADMIN_FEE', 'QUANTITY')\n  GROUP BY brand_name, date_trunc('quarter', period)\n)\nSELECT \n  brand_name AS \"Brand\",\n  format('Q%s-%s', quarter(quarter_start), date_format(quarter_start, '%Y')) AS \"Quarter\",\n  total_quantity AS \"Quantity\",\n  gross_revenue AS \"Gross Revenue ($)\",\n  base_rebate AS \"Base Rebate ($)\",\n  admin_fee AS \"Admin Fee ($)\",\n  (base_rebate + admin_fee) AS \"Total Discounts ($)\",\n  (gross_revenue - (base_rebate + admin_fee)) AS \"Net Revenue ($)\",\n  CASE WHEN gross_revenue > 0 THEN round((gross_revenue - (base_rebate + admin_fee)) / gross_revenue, 4) ELSE 0 END AS \"Net %\"\nFROM brand_data\nWHERE brand_name IS NOT NULL\nORDER BY quarter_start DESC, brand_name",
+      "table_dependencies": [
+        "transaction_master"
+      ],
+      "column_mappings": {
+        "brand_name": "brand_name"
+      },
+      "example_prompts": [
+        "Compare quarterly gross to net for Rofloxisolo and Avdexgin in 2024",
+        "Show me a comparison of Dolrip vs Atavir net revenue by quarter",
+        "Compare the performance of Quadrax and Citavir in Q1 2024"
+      ],
+      "embedding_vector": null,
+      "usage_count": 0,
+      "success_rate": 1.0,
+      "created_at": "2024-12-05T00:00:00Z",
+      "last_modified": "2025-12-17T21:55:54.307914",
+      "is_active": true,
+      "version": 1,
+      "parent_id": null,
+      "tags": [
+        "comparison",
+        "multi-brand",
+        "quarterly",
+        "gross-to-net"
+      ],
+      "sqlagent_intents": [
+        "comparison",
+        "trend_analysis"
+      ],
+      "ner_intent": "Analyze and return Quarterly comparison of gross to net metrics for multiple brands, showing quantity, gross revenue, rebates, and net revenue side by side",
+      "ner_context": "Market access and finance teams need this analysis to make data-driven decisions about pricing, rebates, and channel performance."
+    },
+    {
+      "query_id": "trino_ranking_001",
+      "canonical_prompt": "Rank PBMs by rebate percentage for a specific brand",
+      "description": "Ranks PBMs by their rebate percentage for a given brand, broken down by quarter, showing which PBMs have the highest discount rates",
+      "intents": [
+        "ranking",
+        "aggregation"
+      ],
+      "required_entities": [
+        "brand_name"
+      ],
+      "optional_entities": [
+        "organization",
+        "year",
+        "quarter"
+      ],
+      "sql_template": "WITH pbm_metrics AS (\n  SELECT \n    pbm_name,\n    brand_name,\n    date_trunc('quarter', period) AS quarter_start,\n    SUM(CASE WHEN upper(trim(measure)) = 'GROSS_REVENUE' THEN value ELSE 0 END) AS gross_revenue,\n    SUM(CASE WHEN upper(trim(measure)) = 'BASE_REBATE' THEN value ELSE 0 END) AS base_rebate,\n    SUM(CASE WHEN upper(trim(measure)) = 'ADMIN_FEE' THEN value ELSE 0 END) AS admin_fee\n  FROM \"fundae_ai\".\"ai_datasets\".\"transaction_master\"\n  WHERE (lower(brand_name) LIKE '%{{brand_name}}%' OR lower(ndcname) LIKE '%{{brand_name}}%')\n    AND upper(trim(measure)) IN ('GROSS_REVENUE', 'BASE_REBATE', 'ADMIN_FEE')\n  GROUP BY pbm_name, brand_name, date_trunc('quarter', period)\n)\nSELECT \n  pbm_name AS \"PBM\",\n  brand_name AS \"Brand\",\n  format('Q%s-%s', quarter(quarter_start), date_format(quarter_start, '%Y')) AS \"Quarter\",\n  gross_revenue AS \"Gross Revenue ($)\",\n  (base_rebate + admin_fee) AS \"Total Rebates ($)\",\n  CASE WHEN gross_revenue > 0 THEN round((base_rebate + admin_fee) / gross_revenue, 4) ELSE 0 END AS \"Rebate %\",\n  base_rebate AS \"Base Rebate ($)\",\n  admin_fee AS \"Admin Fee ($)\"\nFROM pbm_metrics\nWHERE pbm_name IS NOT NULL AND gross_revenue > 0\nORDER BY \"Rebate %\" DESC, quarter_start DESC",
+      "table_dependencies": [
+        "transaction_master"
+      ],
+      "column_mappings": {
+        "brand_name": "brand_name",
+        "organization": "pbm_name"
+      },
+      "example_prompts": [
+        "Which PBMs had the highest rebate percentage for Rofloxisolo in 2024",
+        "Rank PBMs by discount rate for Dolrip broken down by quarter",
+        "Show me top 10 PBMs by rebate percentage for Avdexgin",
+        "What PBMs give the highest rebates for Quadrax"
+      ],
+      "embedding_vector": null,
+      "usage_count": 0,
+      "success_rate": 1.0,
+      "created_at": "2024-12-05T00:00:00Z",
+      "last_modified": "2025-12-17T21:55:54.307914",
+      "is_active": true,
+      "version": 1,
+      "parent_id": null,
+      "tags": [
+        "ranking",
+        "pbm",
+        "rebate",
+        "discount"
+      ],
+      "sqlagent_intents": [
+        "ranking",
+        "aggregation"
+      ],
+      "ner_intent": "Analyze and return Ranks PBMs by their rebate percentage for a given brand, broken down by quarter, showing which PBMs have the highest discount rates",
+      "ner_context": "Market access and finance teams need this analysis to make data-driven decisions about pricing, rebates, and channel performance."
+    },
+    {
+      "query_id": "trino_therapeutic_001",
+      "canonical_prompt": "Aggregate metrics by therapeutic class with channel breakdown",
+      "description": "Aggregates gross revenue and net revenue by channel for brands within a specific therapeutic class, requires JOIN to product_brand_master",
+      "intents": [
+        "aggregation",
+        "data_lookup"
+      ],
+      "required_entities": [],
+      "optional_entities": [
+        "therapeutic_class",
+        "channel",
+        "year",
+        "quarter"
+      ],
+      "sql_template": "WITH therapeutic_brands AS (\n  SELECT DISTINCT brand_id, brand_name, therapeutic_class_name\n  FROM \"fundae_ai\".\"ai_datasets\".\"product_brand_master\"\n  WHERE therapeutic_class_name IS NOT NULL\n),\nchannel_metrics AS (\n  SELECT \n    t.brand_name,\n    t.channel_name,\n    b.therapeutic_class_name,\n    date_trunc('quarter', t.period) AS quarter_start,\n    SUM(CASE WHEN upper(trim(t.measure)) = 'GROSS_REVENUE' THEN t.value ELSE 0 END) AS gross_revenue,\n    SUM(CASE WHEN upper(trim(t.measure)) = 'BASE_REBATE' THEN t.value ELSE 0 END) AS base_rebate,\n    SUM(CASE WHEN upper(trim(t.measure)) = 'ADMIN_FEE' THEN t.value ELSE 0 END) AS admin_fee\n  FROM \"fundae_ai\".\"ai_datasets\".\"transaction_master\" t\n  INNER JOIN therapeutic_brands b ON t.brand_name = b.brand_name\n  WHERE upper(trim(t.measure)) IN ('GROSS_REVENUE', 'BASE_REBATE', 'ADMIN_FEE')\n  GROUP BY t.brand_name, t.channel_name, b.therapeutic_class_name, date_trunc('quarter', t.period)\n)\nSELECT \n  therapeutic_class_name AS \"Therapeutic Class\",\n  channel_name AS \"Channel\",\n  format('Q%s-%s', quarter(quarter_start), date_format(quarter_start, '%Y')) AS \"Quarter\",\n  COUNT(DISTINCT brand_name) AS \"Brand Count\",\n  SUM(gross_revenue) AS \"Gross Revenue ($)\",\n  SUM(base_rebate + admin_fee) AS \"Total Discounts ($)\",\n  SUM(gross_revenue - (base_rebate + admin_fee)) AS \"Net Revenue ($)\",\n  CASE WHEN SUM(gross_revenue) > 0 THEN round(SUM(gross_revenue - (base_rebate + admin_fee)) / SUM(gross_revenue), 4) ELSE 0 END AS \"Net %\"\nFROM channel_metrics\nWHERE channel_name IS NOT NULL\nGROUP BY therapeutic_class_name, channel_name, quarter_start\nORDER BY therapeutic_class_name, quarter_start DESC, channel_name",
+      "table_dependencies": [
+        "transaction_master",
+        "product_brand_master"
+      ],
+      "column_mappings": {
+        "therapeutic_class": "therapeutic_class_name",
+        "channel": "channel_name"
+      },
+      "example_prompts": [
+        "Show me gross revenue by channel for all brands in the Gastrointestinal therapeutic class",
+        "What is the net revenue by channel for CNS Therapeutics in Q1 2024",
+        "Compare channel performance for all therapeutic classes",
+        "Aggregate revenue by therapeutic area and channel"
+      ],
+      "embedding_vector": null,
+      "usage_count": 0,
+      "success_rate": 1.0,
+      "created_at": "2024-12-05T00:00:00Z",
+      "last_modified": "2025-12-17T21:55:54.307914",
+      "is_active": true,
+      "version": 1,
+      "parent_id": null,
+      "tags": [
+        "therapeutic",
+        "channel",
+        "multi-table",
+        "join"
+      ],
+      "sqlagent_intents": [
+        "aggregation",
+        "data_lookup"
+      ],
+      "ner_intent": "Analyze and return Aggregates gross revenue and net revenue by channel for brands within a specific therapeutic class, requires JOIN to product_brand_master",
+      "ner_context": "Market access and finance teams need this analysis to make data-driven decisions about pricing, rebates, and channel performance."
+    },
+    {
+      "query_id": "trino_llm_00001",
+      "canonical_prompt": "Show me the top 5 brands by total gross revenue",
+      "description": "LLM-generated: Top 184 results ranked by Gross Revenue",
+      "intents": [
+        "ranking"
+      ],
+      "required_entities": [
+        "metric"
+      ],
+      "optional_entities": [],
+      "sql_template": "WITH base AS (\n  SELECT\n    pbm_name,\n    brand_name,\n    measure,\n    value,\n    period\n  FROM \"fundae_ai\".\"ai_datasets\".\"transaction_master\"\n  WHERE measure IN ('GROSS_REVENUE', 'BASE_REBATE', 'ADMIN_FEE', 'QUANTITY')\n),\nagg AS (\n  SELECT\n    brand_name,\n    date_trunc('quarter', period) AS quarter_start,\n    SUM(CASE WHEN measure = 'GROSS_REVENUE' THEN value ELSE 0 END) AS gross_revenue,\n    SUM(CASE WHEN measure = 'BASE_REBATE' THEN value ELSE 0 END) AS base_rebate,\n    SUM(CASE WHEN measure = 'ADMIN_FEE' THEN value ELSE 0 END) AS admin_fee,\n    SUM(CASE WHEN measure = 'QUANTITY' THEN value ELSE 0 END) AS quantity,\n    SUM(CASE WHEN measure = 'GROSS_REVENUE' THEN value ELSE 0 END)\n      - (SUM(CASE WHEN measure = 'BASE_REBATE' THEN value ELSE 0 END) + SUM(CASE WHEN measure = 'ADMIN_FEE' THEN value ELSE 0 END)) AS net_revenue\n  FROM base\n  GROUP BY brand_name, date_trunc('quarter', period)\n),\nbrand_totals AS (\n  SELECT\n    brand_name,\n    SUM(gross_revenue) AS total_gross_revenue\n  FROM agg\n  GROUP BY brand_name\n),\ntop_brands AS (\n  SELECT\n    brand_name,\n    total_gross_revenue,\n    ROW_NUMBER() OVER (ORDER BY total_gross_revenue DESC) AS rn\n  FROM brand_totals\n)\nSELECT\n  a.brand_name AS \"Brand Name\",\n  a.quarter_start AS \"Quarter Start\",\n  a.gross_revenue AS \"Gross Revenue\",\n  a.base_rebate AS \"Base Rebate\",\n  a.admin_fee AS \"Admin Fee\",\n  a.quantity AS \"Quantity\",\n  a.net_revenue AS \"Net Revenue\",\n  tb.total_gross_revenue AS \"Total Gross Revenue\"\nFROM agg a\nJOIN top_brands tb ON a.brand_name = tb.brand_name\nWHERE tb.rn <= 5\nORDER BY tb.total_gross_revenue DESC, a.quarter_start DESC\nLIMIT 10000",
+      "table_dependencies": [
+        "transaction_master"
+      ],
+      "column_mappings": {
+        "metric": "metric"
+      },
+      "example_prompts": [
+        "Show me the top 5 brands by total gross revenue"
+      ],
+      "embedding_vector": null,
+      "usage_count": 0,
+      "success_rate": 1.0,
+      "created_at": "2025-12-05T18:28:12.139223Z",
+      "last_modified": "2025-12-17T21:55:54.307914",
+      "is_active": true,
+      "version": 1,
+      "parent_id": null,
+      "tags": [
+        "llm-generated",
+        "ranking",
+        "auto-learned"
+      ],
+      "sqlagent_intents": [
+        "ranking"
+      ],
+      "ner_intent": "Analyze and return LLM-generated: Top 184 results ranked by Gross Revenue",
+      "ner_context": "Market access and finance teams need this analysis to make data-driven decisions about pricing, rebates, and channel performance."
+    },
+    {
+      "query_id": "trino_llm_00002",
+      "canonical_prompt": "What are the top 3 PBMs by rebate percentage for Telmisartan?",
+      "description": "LLM-generated: Here are the top 76 results based on your ranking criteria.",
+      "intents": [
+        "ranking"
+      ],
+      "required_entities": [
+        "generic_name",
+        "metric"
+      ],
+      "optional_entities": [],
+      "sql_template": "WITH base AS (\n  SELECT pbm_name, brand_name, measure, value, period\n  FROM \"fundae_ai\".\"ai_datasets\".\"transaction_master\"\n  WHERE measure IN ('GROSS_REVENUE', 'BASE_REBATE', 'ADMIN_FEE', 'QUANTITY')\n    AND lower(brand_name) LIKE '%telmisartan%'\n),\nagg AS (\n  SELECT\n    pbm_name,\n    date_trunc('quarter', period) AS quarter_start,\n    format('Q%s-%s', quarter(date_trunc('quarter', period)), date_format(date_trunc('quarter', period), '%Y')) AS quarter_label,\n    SUM(CASE WHEN measure = 'GROSS_REVENUE' THEN value ELSE 0 END) AS gross_revenue,\n    SUM(CASE WHEN measure = 'BASE_REBATE' THEN value ELSE 0 END) AS base_rebate,\n    SUM(CASE WHEN measure = 'ADMIN_FEE' THEN value ELSE 0 END) AS admin_fee,\n    SUM(CASE WHEN measure = 'QUANTITY' THEN value ELSE 0 END) AS quantity,\n    SUM(CASE WHEN measure IN ('GROSS_REVENUE', 'BASE_REBATE', 'ADMIN_FEE', 'QUANTITY') THEN 1 ELSE 0 END) AS transactions_count\n  FROM base\n  GROUP BY pbm_name, date_trunc('quarter', period)\n),\ncalc AS (\n  SELECT\n    pbm_name,\n    quarter_start,\n    quarter_label,\n    gross_revenue,\n    base_rebate,\n    admin_fee,\n    quantity,\n    transactions_count,\n    gross_revenue - (base_rebate + admin_fee) AS net_revenue,\n    (base_rebate / NULLIF(gross_revenue, 0)) * 100.0 AS rebate_pct\n  FROM agg\n),\nranked AS (\n  SELECT\n    *,\n    row_number() OVER (PARTITION BY quarter_start ORDER BY rebate_pct DESC NULLS LAST) AS rn\n  FROM calc\n)\nSELECT\n  pbm_name AS \"PBM Name\",\n  quarter_label AS \"Quarter\",\n  quarter_start AS \"Quarter Start\",\n  gross_revenue AS \"Gross Revenue\",\n  base_rebate AS \"Base Rebate\",\n  admin_fee AS \"Admin Fee\",\n  net_revenue AS \"Net Revenue\",\n  rebate_pct AS \"Rebate Percentage\",\n  quantity AS \"Quantity\",\n  transactions_count AS \"Transaction Count\"\nFROM ranked\nWHERE rn <= 3\nORDER BY quarter_start DESC, rebate_pct DESC\nLIMIT 10000;",
+      "table_dependencies": [
+        "transaction_master"
+      ],
+      "column_mappings": {
+        "generic_name": "Telmisartan",
+        "metric": "rebate percentage"
+      },
+      "example_prompts": [
+        "What are the top 3 PBMs by rebate percentage for Telmisartan?"
+      ],
+      "embedding_vector": null,
+      "usage_count": 0,
+      "success_rate": 1.0,
+      "created_at": "2025-12-08T21:48:24.049008Z",
+      "last_modified": "2025-12-17T21:55:54.307914",
+      "is_active": true,
+      "version": 1,
+      "parent_id": null,
+      "tags": [
+        "llm-generated",
+        "auto-learned",
+        "ranking"
+      ],
+      "sqlagent_intents": [
+        "ranking"
+      ],
+      "ner_intent": "Analyze and return LLM-generated: Here are the top 76 results based on your ranking criteria.",
+      "ner_context": "Market access and finance teams need this analysis to make data-driven decisions about pricing, rebates, and channel performance."
+    },
+    {
+      "query_id": "trino_llm_00003",
+      "canonical_prompt": "What are the top 3 PBMs by rebate percentage for Telmisartan?",
+      "description": "LLM-generated: Here are the top 76 results based on your ranking criteria.",
+      "intents": [
+        "ranking"
+      ],
+      "required_entities": [
+        "generic_name",
+        "organization",
+        "metric"
+      ],
+      "optional_entities": [],
+      "sql_template": "WITH base AS (\n  SELECT pbm_name, brand_name, measure, value, period\n  FROM \"fundae_ai\".\"ai_datasets\".\"transaction_master\"\n  WHERE measure IN ('GROSS_REVENUE', 'BASE_REBATE', 'ADMIN_FEE', 'QUANTITY')\n    AND lower(brand_name) LIKE '%telmisartan%'\n),\nagg AS (\n  SELECT\n    pbm_name,\n    date_trunc('quarter', period) AS quarter_start,\n    SUM(CASE WHEN measure = 'GROSS_REVENUE' THEN value ELSE 0 END) AS gross_revenue,\n    SUM(CASE WHEN measure = 'BASE_REBATE' THEN value ELSE 0 END) AS base_rebate\n  FROM base\n  GROUP BY pbm_name, date_trunc('quarter', period)\n),\nranked AS (\n  SELECT\n    pbm_name,\n    quarter_start,\n    gross_revenue,\n    base_rebate,\n    (base_rebate / NULLIF(gross_revenue, 0)) AS rebate_percentage,\n    row_number() OVER (PARTITION BY quarter_start ORDER BY (base_rebate / NULLIF(gross_revenue, 0)) DESC) AS rn\n  FROM agg\n)\nSELECT\n  format('Q%s-%s', quarter(quarter_start), date_format(quarter_start, '%Y')) AS \"Quarter\",\n  pbm_name AS \"PBM Name\",\n  gross_revenue AS \"Gross Revenue\",\n  base_rebate AS \"Base Rebate\",\n  rebate_percentage AS \"Rebate Percentage\",\n  rn AS \"Rank\"\nFROM ranked\nWHERE rn <= 3\nORDER BY quarter_start DESC, \"Rebate Percentage\" DESC\nLIMIT 10000;",
+      "table_dependencies": [
+        "transaction_master"
+      ],
+      "column_mappings": {
+        "generic_name": "Telmisartan",
+        "organization": "PBMs",
+        "metric": "rebate percentage"
+      },
+      "example_prompts": [
+        "What are the top 3 PBMs by rebate percentage for Telmisartan?"
+      ],
+      "embedding_vector": null,
+      "usage_count": 0,
+      "success_rate": 1.0,
+      "created_at": "2025-12-08T21:51:03.249664Z",
+      "last_modified": "2025-12-17T21:55:54.308918",
+      "is_active": true,
+      "version": 1,
+      "parent_id": null,
+      "tags": [
+        "llm-generated",
+        "auto-learned",
+        "ranking"
+      ],
+      "sqlagent_intents": [
+        "ranking"
+      ],
+      "ner_intent": "Analyze and return LLM-generated: Here are the top 76 results based on your ranking criteria.",
+      "ner_context": "Market access and finance teams need this analysis to make data-driven decisions about pricing, rebates, and channel performance."
+    },
+    {
+      "query_id": "trino_llm_00004",
+      "canonical_prompt": "What are the top 5 channels by admin fee for all brands?",
+      "description": "LLM-generated: Here are the top 1 results based on your ranking criteria.",
+      "intents": [
+        "ranking"
+      ],
+      "required_entities": [
+        "metric",
+        "channel",
+        "brand_name"
+      ],
+      "optional_entities": [],
+      "sql_template": "WITH base AS (\n  SELECT\n    pbm_name,\n    brand_name,\n    channel_name,\n    measure,\n    value,\n    period\n  FROM \"fundae_ai\".\"ai_datasets\".\"transaction_master\"\n  WHERE measure IN ('GROSS_REVENUE', 'BASE_REBATE', 'ADMIN_FEE', 'QUANTITY')\n),\nagg AS (\n  SELECT\n    channel_name,\n    date_trunc('quarter', period) AS quarter_start,\n    SUM(CASE WHEN measure = 'ADMIN_FEE' THEN value ELSE 0 END) AS admin_fee,\n    SUM(CASE WHEN measure = 'GROSS_REVENUE' THEN value ELSE 0 END) AS gross_revenue,\n    SUM(CASE WHEN measure = 'BASE_REBATE' THEN value ELSE 0 END) AS base_rebate,\n    SUM(CASE WHEN measure = 'QUANTITY' THEN value ELSE 0 END) AS quantity\n  FROM base\n  GROUP BY channel_name, date_trunc('quarter', period)\n),\nchannel_totals AS (\n  SELECT\n    channel_name,\n    SUM(admin_fee) AS admin_fee_total,\n    SUM(gross_revenue) AS gross_revenue_total,\n    SUM(base_rebate) AS base_rebate_total,\n    SUM(quantity) AS quantity_total\n  FROM agg\n  GROUP BY channel_name\n),\nranked AS (\n  SELECT\n    channel_name,\n    admin_fee_total,\n    gross_revenue_total,\n    base_rebate_total,\n    quantity_total,\n    ROW_NUMBER() OVER (ORDER BY admin_fee_total DESC) AS rn\n  FROM channel_totals\n)\nSELECT\n  channel_name AS \"Channel Name\",\n  admin_fee_total AS \"Admin Fee Total\",\n  gross_revenue_total AS \"Gross Revenue Total\",\n  base_rebate_total AS \"Base Rebate Total\",\n  quantity_total AS \"Quantity Total\"\nFROM ranked\nWHERE rn <= 5\nORDER BY \"Admin Fee Total\" DESC\nLIMIT 10000;",
+      "table_dependencies": [
+        "transaction_master"
+      ],
+      "column_mappings": {
+        "metric": "admin fee",
+        "channel": "channels",
+        "brand_name": "all brands"
+      },
+      "example_prompts": [
+        "What are the top 5 channels by admin fee for all brands?"
+      ],
+      "embedding_vector": null,
+      "usage_count": 0,
+      "success_rate": 1.0,
+      "created_at": "2025-12-08T22:22:03.283283Z",
+      "last_modified": "2025-12-17T21:55:54.308918",
+      "is_active": true,
+      "version": 1,
+      "parent_id": null,
+      "tags": [
+        "llm-generated",
+        "auto-learned",
+        "ranking"
+      ],
+      "sqlagent_intents": [
+        "ranking"
+      ],
+      "ner_intent": "Analyze and return LLM-generated: Here are the top 1 results based on your ranking criteria.",
+      "ner_context": "Market access and finance teams need this analysis to make data-driven decisions about pricing, rebates, and channel performance."
+    },
+    {
+      "query_id": "trino_llm_00005",
+      "canonical_prompt": "What are the top 5 channels by admin fee for all brands?",
+      "description": "LLM-generated: Here are the top 48 results based on your ranking criteria.",
+      "intents": [
+        "ranking"
+      ],
+      "required_entities": [
+        "channel",
+        "metric",
+        "brand_name"
+      ],
+      "optional_entities": [],
+      "sql_template": "WITH base AS (\n  SELECT\n    pbm_name,\n    brand_name,\n    ndcname,\n    channel_name,\n    measure,\n    value,\n    period\n  FROM \"fundae_ai\".\"ai_datasets\".\"transaction_master\"\n  WHERE measure IN ('GROSS_REVENUE', 'BASE_REBATE', 'ADMIN_FEE', 'QUANTITY')\n),\nagg AS (\n  SELECT\n    channel_name,\n    date_trunc('quarter', period) AS quarter_start,\n    format('Q%s-%s', quarter(date_trunc('quarter', period)), date_format(date_trunc('quarter', period), '%Y')) AS \"Quarter\",\n    SUM(CASE WHEN measure = 'GROSS_REVENUE' THEN value ELSE 0 END) AS \"Gross Revenue\",\n    SUM(CASE WHEN measure = 'BASE_REBATE' THEN value ELSE 0 END) AS \"Base Rebate\",\n    SUM(CASE WHEN measure = 'ADMIN_FEE' THEN value ELSE 0 END) AS \"Admin Fee\",\n    SUM(CASE WHEN measure = 'QUANTITY' THEN value ELSE 0 END) AS \"Quantity\",\n    (\n      SUM(CASE WHEN measure = 'GROSS_REVENUE' THEN value ELSE 0 END)\n      - (\n        SUM(CASE WHEN measure = 'BASE_REBATE' THEN value ELSE 0 END)\n        + SUM(CASE WHEN measure = 'ADMIN_FEE' THEN value ELSE 0 END)\n      )\n    ) AS \"Net Revenue\",\n    SUM(CASE WHEN measure = 'ADMIN_FEE' THEN value ELSE 0 END) /\n      NULLIF(SUM(CASE WHEN measure = 'QUANTITY' THEN value ELSE 0 END), 0) AS \"Admin Fee per Unit\"\n  FROM base\n  GROUP BY channel_name, date_trunc('quarter', period)\n),\nranked AS (\n  SELECT\n    channel_name AS \"Channel\",\n    quarter_start AS \"Quarter Start\",\n    \"Quarter\",\n    \"Gross Revenue\",\n    \"Base Rebate\",\n    \"Admin Fee\",\n    \"Quantity\",\n    \"Net Revenue\",\n    \"Admin Fee per Unit\",\n    row_number() OVER (PARTITION BY quarter_start ORDER BY \"Admin Fee\" DESC) AS rn\n  FROM agg\n)\nSELECT\n  \"Channel\",\n  \"Quarter Start\",\n  \"Quarter\",\n  \"Gross Revenue\",\n  \"Base Rebate\",\n  \"Admin Fee\",\n  \"Quantity\",\n  \"Net Revenue\",\n  \"Admin Fee per Unit\"\nFROM ranked\nWHERE rn <= 5\nORDER BY \"Quarter Start\" DESC, \"Admin Fee\" DESC\nLIMIT 10000;",
+      "table_dependencies": [
+        "transaction_master"
+      ],
+      "column_mappings": {
+        "channel": "channels",
+        "metric": "admin fee",
+        "brand_name": "all brands"
+      },
+      "example_prompts": [
+        "What are the top 5 channels by admin fee for all brands?"
+      ],
+      "embedding_vector": null,
+      "usage_count": 0,
+      "success_rate": 1.0,
+      "created_at": "2025-12-08T22:31:16.008067Z",
+      "last_modified": "2025-12-17T21:55:54.308918",
+      "is_active": true,
+      "version": 1,
+      "parent_id": null,
+      "tags": [
+        "llm-generated",
+        "auto-learned",
+        "ranking"
+      ],
+      "sqlagent_intents": [
+        "ranking"
+      ],
+      "ner_intent": "Analyze and return LLM-generated: Here are the top 48 results based on your ranking criteria.",
+      "ner_context": "Market access and finance teams need this analysis to make data-driven decisions about pricing, rebates, and channel performance."
+    },
+    {
+      "query_id": "trino_llm_00006",
+      "canonical_prompt": "What are the top 5 channels by admin fee for all brands?",
+      "description": "LLM-generated: Here are the top 48 results based on your ranking criteria.",
+      "intents": [
+        "ranking"
+      ],
+      "required_entities": [
+        "channel",
+        "metric",
+        "brand_name"
+      ],
+      "optional_entities": [],
+      "sql_template": "WITH base AS (\n  SELECT pbm_name, brand_name, channel_name, measure, value, period\n  FROM \"fundae_ai\".\"ai_datasets\".\"transaction_master\"\n  WHERE measure IN ('GROSS_REVENUE','BASE_REBATE','ADMIN_FEE','QUANTITY')\n),\nagg AS (\n  SELECT\n    channel_name,\n    date_trunc('quarter', period) AS quarter_start,\n    SUM(CASE WHEN measure = 'GROSS_REVENUE' THEN value ELSE 0 END) AS gross_revenue,\n    SUM(CASE WHEN measure = 'BASE_REBATE' THEN value ELSE 0 END) AS base_rebate,\n    SUM(CASE WHEN measure = 'ADMIN_FEE' THEN value ELSE 0 END) AS admin_fee,\n    SUM(CASE WHEN measure = 'QUANTITY' THEN value ELSE 0 END) AS quantity\n  FROM base\n  GROUP BY channel_name, date_trunc('quarter', period)\n),\nranked AS (\n  SELECT\n    channel_name,\n    quarter_start,\n    gross_revenue,\n    base_rebate,\n    admin_fee,\n    quantity,\n    row_number() OVER (PARTITION BY quarter_start ORDER BY admin_fee DESC) AS rn\n  FROM agg\n)\nSELECT\n  channel_name AS \"Channel\",\n  quarter_start AS \"Quarter Start\",\n  gross_revenue AS \"Gross Revenue\",\n  base_rebate AS \"Base Rebate\",\n  admin_fee AS \"Admin Fee\",\n  quantity AS \"Quantity\"\nFROM ranked\nWHERE rn <= 5\nORDER BY \"Quarter Start\" DESC, \"Admin Fee\" DESC\nLIMIT 10000;",
+      "table_dependencies": [
+        "transaction_master"
+      ],
+      "column_mappings": {
+        "channel": "channels",
+        "metric": "admin fee",
+        "brand_name": "all brands"
+      },
+      "example_prompts": [
+        "What are the top 5 channels by admin fee for all brands?"
+      ],
+      "embedding_vector": null,
+      "usage_count": 0,
+      "success_rate": 1.0,
+      "created_at": "2025-12-08T22:36:27.018022Z",
+      "last_modified": "2025-12-17T21:55:54.308918",
+      "is_active": true,
+      "version": 1,
+      "parent_id": null,
+      "tags": [
+        "llm-generated",
+        "auto-learned",
+        "ranking"
+      ],
+      "sqlagent_intents": [
+        "ranking"
+      ],
+      "ner_intent": "Analyze and return LLM-generated: Here are the top 48 results based on your ranking criteria.",
+      "ner_context": "Market access and finance teams need this analysis to make data-driven decisions about pricing, rebates, and channel performance."
+    },
+    {
+      "query_id": "trino_llm_00007",
+      "canonical_prompt": "What are the top 3 PBMs by rebate percentage for Telmisartan?",
+      "description": "LLM-generated: Here are the top 76 results based on your ranking criteria.",
+      "intents": [
+        "ranking"
+      ],
+      "required_entities": [
+        "generic_name",
+        "organization"
+      ],
+      "optional_entities": [],
+      "sql_template": "WITH base AS (\n  SELECT pbm_name, brand_name, measure, value, period\n  FROM \"fundae_ai\".\"ai_datasets\".\"transaction_master\"\n  WHERE lower(brand_name) LIKE '%telmisartan%'\n    AND measure IN ('GROSS_REVENUE', 'BASE_REBATE', 'ADMIN_FEE', 'QUANTITY')\n),\nagg AS (\n  SELECT\n    pbm_name,\n    date_trunc('quarter', period) AS quarter_start,\n    SUM(CASE WHEN measure = 'GROSS_REVENUE' THEN value ELSE 0 END) AS gross_revenue,\n    SUM(CASE WHEN measure = 'BASE_REBATE' THEN value ELSE 0 END) AS base_rebate,\n    SUM(CASE WHEN measure = 'ADMIN_FEE' THEN value ELSE 0 END) AS admin_fee,\n    SUM(CASE WHEN measure = 'QUANTITY' THEN value ELSE 0 END) AS quantity\n  FROM base\n  GROUP BY pbm_name, date_trunc('quarter', period)\n),\nranked AS (\n  SELECT\n    pbm_name,\n    quarter_start,\n    gross_revenue,\n    base_rebate,\n    admin_fee,\n    quantity,\n    base_rebate / NULLIF(gross_revenue, 0) AS rebate_percentage,\n    ROW_NUMBER() OVER (PARTITION BY quarter_start ORDER BY base_rebate / NULLIF(gross_revenue, 0) DESC) AS rn\n  FROM agg\n)\nSELECT\n  pbm_name AS \"PBM Name\",\n  quarter_start AS \"Quarter Start\",\n  gross_revenue AS \"Gross Revenue\",\n  base_rebate AS \"Base Rebate\",\n  admin_fee AS \"Admin Fee\",\n  quantity AS \"Quantity\",\n  rebate_percentage AS \"Rebate Percentage\"\nFROM ranked\nWHERE rn <= 3\nORDER BY quarter_start DESC, \"Rebate Percentage\" DESC\nLIMIT 10000;",
+      "table_dependencies": [
+        "transaction_master"
+      ],
+      "column_mappings": {
+        "generic_name": "Telmisartan",
+        "organization": "PBMs"
+      },
+      "example_prompts": [
+        "What are the top 3 PBMs by rebate percentage for Telmisartan?"
+      ],
+      "embedding_vector": null,
+      "usage_count": 0,
+      "success_rate": 1.0,
+      "created_at": "2025-12-08T22:47:28.630066Z",
+      "last_modified": "2025-12-17T21:55:54.308918",
+      "is_active": true,
+      "version": 1,
+      "parent_id": null,
+      "tags": [
+        "llm-generated",
+        "auto-learned",
+        "ranking"
+      ],
+      "sqlagent_intents": [
+        "ranking"
+      ],
+      "ner_intent": "Analyze and return LLM-generated: Here are the top 76 results based on your ranking criteria.",
+      "ner_context": "Market access and finance teams need this analysis to make data-driven decisions about pricing, rebates, and channel performance."
+    },
+    {
+      "query_id": "trino_llm_00010",
+      "canonical_prompt": "Show me quarterly trends for Express Scripts with all brands",
+      "description": "LLM-generated: Your query returned 201 records.\n[DATA] This appears to be time-series data with Gross Revenue over ",
+      "intents": [
+        "trend_analysis"
+      ],
+      "required_entities": [
+        "organization",
+        "brand_name"
+      ],
+      "optional_entities": [],
+      "sql_template": "WITH base AS (\n  SELECT\n    pbm_name,\n    brand_name,\n    measure,\n    value,\n    period\n  FROM \"fundae_ai\".\"ai_datasets\".\"transaction_master\"\n  WHERE lower(pbm_name) LIKE '%express scripts%'\n    AND measure IN ('GROSS_REVENUE', 'BASE_REBATE', 'ADMIN_FEE', 'QUANTITY')\n),\nagg AS (\n  SELECT\n    pbm_name,\n    brand_name,\n    date_trunc('quarter', period) AS quarter_start,\n    SUM(CASE WHEN measure = 'GROSS_REVENUE' THEN value ELSE 0 END) AS gross_revenue,\n    SUM(CASE WHEN measure = 'BASE_REBATE' THEN value ELSE 0 END) AS base_rebate,\n    SUM(CASE WHEN measure = 'ADMIN_FEE' THEN value ELSE 0 END) AS admin_fee,\n    SUM(CASE WHEN measure = 'QUANTITY' THEN value ELSE 0 END) AS quantity,\n    COUNT(*) AS txn_count,\n    COUNT(DISTINCT period) AS distinct_period_count,\n    AVG(CASE WHEN measure = 'GROSS_REVENUE' THEN value ELSE NULL END) AS avg_gross_per_measure\n  FROM base\n  GROUP BY pbm_name, brand_name, date_trunc('quarter', period)\n)\nSELECT\n  pbm_name AS \"PBM Name\",\n  brand_name AS \"Brand Name\",\n  format('Q%s-%s', quarter(quarter_start), date_format(quarter_start, '%Y')) AS \"Quarter\",\n  quarter_start AS \"Quarter Start\",\n  gross_revenue AS \"Gross Revenue\",\n  base_rebate AS \"Base Rebate\",\n  admin_fee AS \"Admin Fee\",\n  quantity AS \"Quantity\",\n  (gross_revenue - (base_rebate + admin_fee)) AS \"Net Revenue\",\n  (gross_revenue - (base_rebate + admin_fee)) / NULLIF(quantity, 0) AS \"Revenue per Unit\",\n  txn_count AS \"Transactions Count\",\n  avg_gross_per_measure AS \"Avg Gross Per Measure\",\n  distinct_period_count AS \"Periods Count\"\nFROM agg\nORDER BY quarter_start DESC, brand_name ASC\nLIMIT 10000;",
+      "table_dependencies": [
+        "transaction_master"
+      ],
+      "column_mappings": {
+        "organization": "Express Scripts",
+        "brand_name": "all brands"
+      },
+      "example_prompts": [
+        "Show me quarterly trends for Express Scripts with all brands"
+      ],
+      "embedding_vector": null,
+      "usage_count": 0,
+      "success_rate": 1.0,
+      "created_at": "2025-12-08T23:13:09.487736Z",
+      "last_modified": "2025-12-17T21:55:54.308918",
+      "is_active": true,
+      "version": 1,
+      "parent_id": null,
+      "tags": [
+        "llm-generated",
+        "auto-learned",
+        "trend_analysis"
+      ],
+      "sqlagent_intents": [
+        "trend_analysis"
+      ],
+      "ner_intent": "Analyze and return LLM-generated: Your query returned 201 records.\n[DATA] This appears to be time-series data with Gross Revenue over ",
+      "ner_context": "Market access and finance teams need this analysis to make data-driven decisions about pricing, rebates, and channel performance."
+    },
+    {
+      "query_id": "trino_llm_00011",
+      "canonical_prompt": "What's the average WAC price per unit for Telmisartan across all PBMs?",
+      "description": "LLM-generated: Here's the gross-to-net analysis for the product with all PBMs:\n\n[METRICS] Key Metrics:\n\u00e2\u20ac\u00a2 Total Gros",
+      "intents": [
+        "aggregation"
+      ],
+      "required_entities": [
+        "generic_name",
+        "metric",
+        "organization"
+      ],
+      "optional_entities": [],
+      "sql_template": "WITH base AS (\n  SELECT pbm_name, brand_name, measure, value, period\n  FROM \"fundae_ai\".\"ai_datasets\".\"transaction_master\"\n  WHERE measure IN ('GROSS_REVENUE', 'BASE_REBATE', 'ADMIN_FEE', 'QUANTITY')\n    AND lower(brand_name) LIKE '%telmisartan%'\n),\nagg AS (\n  SELECT\n    date_trunc('quarter', period) AS quarter_start,\n    SUM(CASE WHEN measure = 'GROSS_REVENUE' THEN value ELSE 0 END) AS gross_revenue,\n    SUM(CASE WHEN measure = 'BASE_REBATE' THEN value ELSE 0 END) AS base_rebate,\n    SUM(CASE WHEN measure = 'ADMIN_FEE' THEN value ELSE 0 END) AS admin_fee,\n    SUM(CASE WHEN measure = 'QUANTITY' THEN value ELSE 0 END) AS quantity,\n    COUNT(DISTINCT pbm_name) AS \"pbm_count\"\n  FROM base\n  GROUP BY date_trunc('quarter', period)\n)\nSELECT\n  quarter_start AS \"Quarter Start\",\n  format('Q%s-%s', quarter(quarter_start), date_format(quarter_start, '%Y')) AS \"Quarter\",\n  gross_revenue AS \"Total Gross Revenue\",\n  quantity AS \"Total Quantity\",\n  (gross_revenue / NULLIF(quantity, 0)) AS \"WAC Price Per Unit\",\n  (gross_revenue - (base_rebate + admin_fee)) AS \"Net Revenue\",\n  \"pbm_count\" AS \"PBM Count\"\nFROM agg\nORDER BY quarter_start DESC\nLIMIT 10000;",
+      "table_dependencies": [
+        "transaction_master"
+      ],
+      "column_mappings": {
+        "generic_name": "Telmisartan",
+        "metric": "WAC price per unit",
+        "organization": "all PBMs"
+      },
+      "example_prompts": [
+        "What's the average WAC price per unit for Telmisartan across all PBMs?"
+      ],
+      "embedding_vector": null,
+      "usage_count": 0,
+      "success_rate": 1.0,
+      "created_at": "2025-12-09T19:38:49.534458Z",
+      "last_modified": "2025-12-17T21:55:54.308918",
+      "is_active": true,
+      "version": 1,
+      "parent_id": null,
+      "tags": [
+        "llm-generated",
+        "auto-learned",
+        "aggregation"
+      ],
+      "sqlagent_intents": [
+        "aggregation"
+      ],
+      "ner_intent": "Analyze and return LLM-generated: Here's the gross-to-net analysis for the product with all PBMs:\n\n[METRICS] Key Metrics:\n\u00e2\u20ac\u00a2 Total Gros",
+      "ner_context": "Market access and finance teams need this analysis to make data-driven decisions about pricing, rebates, and channel performance."
+    },
+    {
+      "query_id": "trino_manual_00001",
+      "canonical_prompt": "Test Template - Top brands by revenue",
+      "description": "Test template for ranking brands by total gross revenue. This is a test template to verify CRUD operations.",
+      "intents": [
+        "ranking"
+      ],
+      "required_entities": [
+        "metric"
+      ],
+      "optional_entities": [],
+      "sql_template": "SELECT \n    brand_name AS \"Brand Name\",\n    SUM(value) AS \"Total Revenue\"\nFROM \"fundae_ai\".\"ai_datasets\".\"transaction_master\"\nWHERE upper(trim(measure)) = 'GROSS_REVENUE'\nGROUP BY brand_name\nORDER BY \"Total Revenue\" DESC\nLIMIT 10",
+      "table_dependencies": [
+        "transaction_master"
+      ],
+      "column_mappings": {},
+      "example_prompts": [
+        "Show me top brands by revenue",
+        "Which brands have the highest revenue",
+        "Rank brands by total revenue",
+        "Top 10 brands by gross revenue",
+        "Show me top 5 pharmaceutical brands"
+      ],
+      "embedding_vector": null,
+      "usage_count": 0,
+      "success_rate": 1.0,
+      "created_at": "2025-12-15T20:45:36.176247Z",
+      "last_modified": "2025-12-17T21:55:54.308918",
+      "is_active": true,
+      "version": 4,
+      "parent_id": null,
+      "tags": [
+        "test",
+        "ranking",
+        "revenue",
+        "simple",
+        "manual",
+        "user-created",
+        "updated"
+      ],
+      "sqlagent_intents": [
+        "ranking"
+      ],
+      "ner_intent": "Analyze and return Test template for ranking brands by total gross revenue. This is a test template to verify CRUD operations.",
+      "ner_context": "Market access and finance teams need this analysis to make data-driven decisions about pricing, rebates, and channel performance."
+    },
+    {
+      "query_id": "trino_manual_00002",
+      "canonical_prompt": "Test Template - Top brands by revenue",
+      "description": "Test template for ranking brands by total gross revenue. This is a test template to verify CRUD operations.",
+      "intents": [
+        "ranking",
+        "test"
+      ],
+      "required_entities": [
+        "metric"
+      ],
+      "optional_entities": [],
+      "sql_template": "SELECT \n    brand_name AS \"Brand Name\",\n    SUM(value) AS \"Total Revenue\"\nFROM \"fundae_ai\".\"ai_datasets\".\"transaction_master\"\nWHERE upper(trim(measure)) = 'GROSS_REVENUE'\nGROUP BY brand_name\nORDER BY \"Total Revenue\" DESC\nLIMIT 10",
+      "table_dependencies": [
+        "transaction_master"
+      ],
+      "column_mappings": {},
+      "example_prompts": [
+        "Show me top brands by revenue",
+        "Which brands have the highest revenue",
+        "Rank brands by total revenue",
+        "Top 10 brands by gross revenue"
+      ],
+      "embedding_vector": null,
+      "usage_count": 0,
+      "success_rate": 1.0,
+      "created_at": "2025-12-15T20:45:46.915833Z",
+      "last_modified": "2025-12-17T21:55:54.308918",
+      "is_active": false,
+      "version": 1,
+      "parent_id": null,
+      "tags": [
+        "test",
+        "ranking",
+        "revenue",
+        "simple",
+        "manual",
+        "user-created"
+      ],
+      "sqlagent_intents": [
+        "ranking",
+        "test"
+      ],
+      "ner_intent": "Analyze and return Test template for ranking brands by total gross revenue. This is a test template to verify CRUD operations.",
+      "ner_context": "Market access and finance teams need this analysis to make data-driven decisions about pricing, rebates, and channel performance."
+    },
+    {
+      "query_id": "trino_llm_185f101a",
+      "canonical_prompt": "What is the total quantity sold for Telmisartan in 2024?",
+      "description": "LLM-generated: LLM-generated query for: What is the total quantity sold for Telmisartan in 2024?",
+      "intents": [
+        "Compute the aggregate number of Telmisartan units sold during calendar year 2024 so finance/operations can quantify volume. This requires summing confirmed sales/dispense/shipments for Telmisartan over the defined date range, applying unit-of-measure normalization, and excluding reversed, cancelled, or internal transfer transactions that should not count toward sales."
+      ],
+      "required_entities": [
+        "PRODUCT",
+        "METRIC",
+        "DATE"
+      ],
+      "optional_entities": [],
+      "sql_template": "SELECT\n    SUM(CASE WHEN measure IN ('UNITS','trx_units','QUANTITY') THEN value ELSE 0 END) AS total_units_sold\nFROM fundae_ai.ai_datasets.transaction_master\nWHERE measure IN ('UNITS','trx_units','QUANTITY')\n  AND period BETWEEN DATE '2024-01-01' AND DATE '2024-12-31'\n  AND (lower(brand_name) LIKE lower('%telmisartan%') OR lower(ndcname) LIKE lower('%telmisartan%'))\n  AND NOT (\n        lower(data_type) LIKE lower('%return%')\n        OR lower(data_type) LIKE lower('%cancel%')\n        OR lower(data_type) LIKE lower('%reversal%')\n    )\nLIMIT 10000",
+      "table_dependencies": [
+        "transaction_master"
+      ],
+      "column_mappings": {
+        "PRODUCT": [
+          "Telmisartan"
+        ],
+        "METRIC": [
+          "total quantity sold"
+        ],
+        "DATE": [
+          "2024"
+        ]
+      },
+      "example_prompts": [
+        "What is the total quantity sold for Telmisartan in 2024?"
+      ],
+      "embedding_vector": null,
+      "usage_count": 0,
+      "success_rate": 1.0,
+      "created_at": "2025-12-19T03:03:48.795554Z",
+      "last_modified": "2025-12-19T03:03:48.795554Z",
+      "is_active": true,
+      "version": 1,
+      "parent_id": null,
+      "tags": [
+        "llm-generated",
+        "auto-learned"
+      ],
+      "sqlagent_intents": [
+        "Compute the aggregate number of Telmisartan units sold during calendar year 2024 so finance/operations can quantify volume. This requires summing confirmed sales/dispense/shipments for Telmisartan over the defined date range, applying unit-of-measure normalization, and excluding reversed, cancelled, or internal transfer transactions that should not count toward sales."
+      ],
+      "ner_intent": "Analyze and return LLM-generated query for: What is the total quantity sold for Telmisartan in 2024?",
+      "ner_context": "Market access and finance teams need this analysis to make data-driven decisions about pricing, rebates, and channel performance."
+    }
+  ]
+}

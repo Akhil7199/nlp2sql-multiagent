@@ -1,0 +1,47 @@
+﻿# Environment files - NEVER COMMIT THESE!
+.env
+.env.*
+.env.local
+.env.production
+.env.development
+*.env
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Database files
+*.db
+*.sqlite
+*.sqlite3
+candidates.db
+data/candidates.db
+
+# Data files
+*.csv
+*.xlsx
+*.xls
+
+# Logs
+*.log
+logs/
+
+# Models
+models/
+*.bin
+*.pkl
+
+# IDE
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# Company-specific (remove these references)
+fundae/
+riaa/
+*fundae*
+*riaa*
+*RIAA*
